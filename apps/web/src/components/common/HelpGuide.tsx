@@ -65,8 +65,8 @@ export default function HelpGuide({ onClose }: Props) {
               <div className="hp-body">
                 <b>知识地图</b>
                 <p>
-                  入口。两种看法：<b>按模块</b>——四张模块卡（凸透镜成像 / 力与运动 /
-                  电路与电流 / 声与波），选一张进去做挑战；<b>按知识点</b>——176
+                  入口。两种看法：<b>按模块</b>——五张模块卡（光学 / 力与运动 /
+                  电路与电流 / 声与波 / 热学），选一张进去做挑战；<b>按知识点</b>——{STATS.cards}
                   张双面卡片，按小学到大学排好。
                 </p>
                 <p className="hp-when">
@@ -92,7 +92,7 @@ export default function HelpGuide({ onClose }: Props) {
               <div className="hp-body">
                 <b>实验台</b>
                 <p>
-                  真正动手的地方。全屏工作台，46 种器具随便摆：拖透镜、接电路、加声源，
+                  真正动手的地方。全屏工作台，55 种器具随便摆：拖透镜、接电路、加声源，
                   拖参数会<b>真的算</b>——不是动画，是物理引擎在算。
                 </p>
                 <p className="hp-when">

@@ -168,7 +168,7 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
             <div>
               <h3>或者不选模块，直接翻知识点</h3>
               <p>
-                176 张双面卡片，按学段排。正面读知识点（含深入讲解、易混对比、
+                {ALL_CARDS.length} 张双面卡片，按学段排。正面读知识点（含深入讲解、易混对比、
                 生活场景、自检三问），背面写清这条怎么做成实验，能一键交给 AI 现场搭。
               </p>
             </div>
