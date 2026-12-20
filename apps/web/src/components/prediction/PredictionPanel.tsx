@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Challenge } from '../../core/contracts';
-import { KNOWLEDGE, MISCONCEPTIONS } from '../../data/content';
+import { ALL_CARDS, MISCONCEPTIONS } from '../../data/content';
 
 interface Props {
   challenge: Challenge;
@@ -14,7 +14,7 @@ export default function PredictionPanel({ challenge, onLock }: Props) {
   const q = challenge.prediction;
 
   const cards = challenge.knowledgeIds
-    .map((id) => KNOWLEDGE.find((k) => k.id === id))
+    .map((id) => ALL_CARDS.find((k) => k.id === id))
     .filter(Boolean);
 
   return (

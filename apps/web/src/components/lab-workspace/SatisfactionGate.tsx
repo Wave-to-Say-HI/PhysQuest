@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Challenge, LensMetrics } from '../../core/contracts';
-import { KNOWLEDGE, MISCONCEPTIONS } from '../../data/content';
+import { ALL_CARDS, MISCONCEPTIONS } from '../../data/content';
 
 interface Props {
   challenge: Challenge;
@@ -23,7 +23,7 @@ export default function SatisfactionGate({
   const [reason, setReason] = useState('');
 
   const cards = challenge.knowledgeIds
-    .map((id) => KNOWLEDGE.find((k) => k.id === id))
+    .map((id) => ALL_CARDS.find((k) => k.id === id))
     .filter(Boolean);
   const mis = challenge.misconceptionIds
     .map((id) => MISCONCEPTIONS.find((m) => m.id === id))
