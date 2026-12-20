@@ -21,7 +21,7 @@
 import { createServer } from 'node:http';
 import { readFile, stat, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, dirname, extname, normalize, resolve } from 'node:path';
+import { join, dirname, extname, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /* ============================================================
@@ -170,10 +170,23 @@ const MIME = {
 };
 
 function isPrivateHost(hostname) {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (h === 'localhost' || h === '::1' || h === '0.0.0.0' || h.endsWith('.local')) return true;
+  if (/^::ffff:/i.test(h)) {
+    const rest = h.slice(7);
+    if (rest.includes('.')) return isPrivateHost(rest);
+    const hex = rest.split(':');
+    if (hex.length === 2 && /^[0-9a-f]{1,4}$/.test(hex[0]) && /^[0-9a-f]{1,4}$/.test(hex[1])) {
+      const hi = parseInt(hex[0], 16);
+      const lo = parseInt(hex[1], 16);
+      const ipv4 = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+      return isPrivateHost(ipv4);
+    }
+    return true;
+  }
   if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) return true;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return true;
   if (/^(fc|fd|fe80:)/i.test(h)) return true;
   return false;
 }
@@ -351,7 +364,7 @@ async function handleLLM(req, res, url, origin) {
       fallbackAuth = `Bearer ${CONFIG.apiKey}`;
     } else {
       try {
-        if (new URL(rawTarget).hostname === new URL(CONFIG.endpoint).hostname) {
+        if (new URL(rawTarget).origin === new URL(CONFIG.endpoint).origin) {
           fallbackAuth = `Bearer ${CONFIG.apiKey}`;
         }
       } catch {
@@ -420,10 +433,18 @@ async function handleLLM(req, res, url, origin) {
  * ========================================================== */
 
 async function serveStatic(req, res, pathname) {
-  const safe = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400);
+    res.end('Bad Request');
+    return;
+  }
+  const safe = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
   let filePath = join(DIST, safe === '/' ? '/index.html' : safe);
 
-  if (!filePath.startsWith(DIST)) {
+  if (filePath !== DIST && !filePath.startsWith(DIST + sep)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
