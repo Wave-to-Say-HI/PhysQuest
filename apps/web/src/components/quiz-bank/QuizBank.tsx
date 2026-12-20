@@ -15,6 +15,8 @@ const LEVEL_LABEL: Record<QuizLevel, string> = {
   hard: '困难',
 };
 
+const LEVEL_ORDER: QuizLevel[] = ['easy', 'medium', 'hard'];
+
 const LEVEL_DESC: Record<QuizLevel, string> = {
   easy: '基础概念，记住就能答',
   medium: '简单应用，要推一步',
@@ -30,14 +32,19 @@ const LEVEL_DESC: Record<QuizLevel, string> = {
 export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
   const stats = useMemo(() => bankStats(), []);
 
-  // 只考学生挑的这些
+  // 只考学生挑的、且确实有题的这些知识点
   const targets = useMemo(() => {
     const set = new Set(knowledgeIds);
-    return ALL_CARDS.filter((c) => set.has(c.id));
+    return ALL_CARDS.filter((c) => set.has(c.id) && bankForKnowledge(c.id).length > 0);
   }, [knowledgeIds]);
 
   const [idx, setIdx] = useState(0);
-  const [level, setLevel] = useState<QuizLevel>('easy');
+  const [level, setLevel] = useState<QuizLevel>(() => {
+    const firstCard = targets[0];
+    if (!firstCard) return 'easy';
+    const firstSet = bankForKnowledge(firstCard.id);
+    return LEVEL_ORDER.find((lv) => firstSet.some((q) => q.level === lv)) ?? 'easy';
+  });
   const [sel, setSel] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [answers, setAnswers] = useState<
@@ -50,9 +57,8 @@ export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
   // 这个知识点的全部题目，按 简单 → 中等 → 困难 排好
   const set = useMemo(() => {
     if (!card) return [];
-    const order: QuizLevel[] = ['easy', 'medium', 'hard'];
     return [...bankForKnowledge(card.id)].sort(
-      (a, b) => order.indexOf(a.level) - order.indexOf(b.level),
+      (a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level),
     );
   }, [card]);
 
@@ -67,7 +73,7 @@ export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
     [targets],
   );
 
-  if (!card) {
+  if (!card || !question) {
     return (
       <div className="empty-state">
         <div className="empty-icon">▤</div>
@@ -151,18 +157,19 @@ export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
     setRevealed(false);
     setSel(null);
 
-    const order: QuizLevel[] = ['easy', 'medium', 'hard'];
     const answeredIds = new Set(Object.keys(answers));
+    answeredIds.add(question.id);
 
     // ① 这一档还有没答的题 → 留着继续做
     const sameLevelLeft = set.some((q) => q.level === level && !answeredIds.has(q.id));
     if (sameLevelLeft) return;
 
-    // ② 换到下一个还有题的档
-    const cur = order.indexOf(level);
-    for (let i = cur + 1; i < order.length; i += 1) {
-      if (set.some((q) => q.level === order[i])) {
-        setLevel(order[i]);
+    // ② 先向后找未答完的档，再回看跳过的低档，避免手动先做「困难」后漏掉「简单/中等」
+    const cur = LEVEL_ORDER.indexOf(level);
+    const searchOrder = [...LEVEL_ORDER.slice(cur + 1), ...LEVEL_ORDER.slice(0, cur)];
+    for (const lv of searchOrder) {
+      if (set.some((q) => q.level === lv && !answeredIds.has(q.id))) {
+        setLevel(lv);
         return;
       }
     }
@@ -171,7 +178,7 @@ export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
     if (idx < targets.length - 1) {
       setIdx(idx + 1);
       const nextSet = bankForKnowledge(targets[idx + 1].id);
-      const firstLevel = order.find((lv) => nextSet.some((q) => q.level === lv));
+      const firstLevel = LEVEL_ORDER.find((lv) => nextSet.some((q) => q.level === lv));
       setLevel(firstLevel ?? 'easy');
       return;
     }
