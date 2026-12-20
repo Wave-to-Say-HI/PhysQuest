@@ -42,7 +42,9 @@ export default function Hub({
     return ids.size ? ALL_CARDS.filter((k) => ids.has(k.id)) : [];
   }, [lab]);
 
-  const doneCount = challenges.filter((c) => completed[c.id]).length;
+  const doneCount =
+    challenges.filter((c) => completed[c.id]).length +
+    autoOnes.filter((c) => completed[c.id]).length;
 
   const weakLabels = useMemo(
     () =>
@@ -169,6 +171,7 @@ function belongsToLab(knowledgeId: string, lab: LabMeta): boolean {
     M: 'mechanics',
     E: 'electromagnetism',
     O: 'optics',
+    A: 'acoustics',
     T: 'thermodynamics',
     N: 'modern',
   };
