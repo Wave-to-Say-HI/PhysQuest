@@ -243,7 +243,7 @@ export default function GradingPanel({
       {!target ? (
         <div className="grade-refuse">
           <b>还没有可评的实验。</b>先在实验台上调一组参数、点「记录此刻」，再回来评分。
-          评分只认这一关的记录：{rubric ? '这一关有评分标准。' : '这一关暂时还没有评分标准。'}
+          评分只认当前关卡的记录。
         </div>
       ) : (
         <>
