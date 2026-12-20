@@ -35,7 +35,9 @@ type TestState =
  */
 export default function AISettings({ config, onSave, onClose }: Props) {
   const [c, setC] = useState<AIConfig>(config);
-  const [provider, setProvider] = useState('deepseek');
+  const [provider, setProvider] = useState(
+    () => PROVIDERS.find((p) => p.endpoint && p.endpoint === config.endpoint)?.id ?? 'custom',
+  );
   const [test, setTest] = useState<TestState>({ kind: 'idle' });
   const [showKey, setShowKey] = useState(false);
   const [launcher, setLauncher] = useState<LauncherInfo | null>(null);
@@ -90,7 +92,7 @@ export default function AISettings({ config, onSave, onClose }: Props) {
       >
         <h3>AI 设置</h3>
         <p className="sub">
-          这里的配置**同时用于**左边这个 AI 助教，和自由搭建工作台里的实验助手。
+          这里的配置<b>同时用于</b>左边这个 AI 助教，和自由搭建工作台里的实验助手。
           Key 只保存在你这台电脑的浏览器里，我们的服务器不接收、不转发、不存储任何 Key。
         </p>
 
@@ -274,7 +276,7 @@ export default function AISettings({ config, onSave, onClose }: Props) {
             </div>
           </div>
           <p className="usage-note">
-            这是**本机统计**，数据只存在浏览器里，用于将来按用量计费时的预估。
+            这是<b>本机统计</b>，数据只存在浏览器里，用于将来按用量计费时的预估。
             实际上游费用由你的厂商账户扣，我们不经手。
           </p>
         </div>
