@@ -38,13 +38,15 @@ if (existsSync(qSrc)) {
       continue;
     }
     for (const q of list) {
+      const trimmedOptions = Array.isArray(q?.options) ? q.options.map((s) => String(s).trim()) : [];
       if (
         !q?.id ||
         seenIds.has(q.id) ||
         !['easy', 'medium', 'hard'].includes(q.level) ||
         !Array.isArray(q.options) ||
         q.options.length < 2 ||
-        new Set(q.options).size !== q.options.length ||
+        new Set(trimmedOptions).size !== trimmedOptions.length ||
+        trimmedOptions.some((s) => !s) ||
         !Array.isArray(q.optionNotes) ||
         q.optionNotes.length !== q.options.length ||
         typeof q.answerIndex !== 'number' ||
@@ -62,7 +64,7 @@ if (existsSync(qSrc)) {
         level: q.level,
         type: 'single',
         question: q.question.trim(),
-        options: q.options.map((s) => String(s).trim()),
+        options: trimmedOptions,
         answerIndex: q.answerIndex,
         explanation: String(q.explanation || '').trim(),
         optionNotes: q.optionNotes.map((s) => String(s).trim()),
