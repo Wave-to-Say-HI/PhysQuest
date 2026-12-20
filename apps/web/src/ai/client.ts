@@ -268,8 +268,9 @@ export async function chat(
   opts: { maxTokens?: number; timeoutMs?: number } = {},
 ): Promise<{ ok: true; text: string } | { ok: false; error: AIError }> {
   const url = resolveUrl(c);
+  const timeoutMs = opts.timeoutMs ?? 45000;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 45000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, {
@@ -308,7 +309,11 @@ export async function chat(
     if (aborted) {
       return {
         ok: false,
-        error: { kind: 'timeout', message: '等了 45 秒没有响应', detail: '可能是网络慢，换个时间再试。' },
+        error: {
+          kind: 'timeout',
+          message: `等了 ${Math.round(timeoutMs / 1000)} 秒没有响应`,
+          detail: '可能是网络慢，换个时间再试。',
+        },
       };
     }
     if (c.connection === 'launcher') {
