@@ -14,7 +14,7 @@ import PLATFORM_MAP from '@knowledge/PLATFORM-MAP.json';
 interface Props {
   onOpenModule: (labId: string) => void;
   onOpenKnowledge: (knowledgeId: string) => void;
-  onBuild?: (prompt: string, title: string, knowledgeId: string) => void;
+  onBuild?: (knowledgeId: string, title: string, prompt: string) => void;
 }
 
 type View = 'module' | 'list';
@@ -260,9 +260,9 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
               resolveKnowledge={resolveKnowledge}
               onBuild={
                 onBuild
-                  ? (p, t, k) => {
+                  ? (k, t, p) => {
                       setDetailId(null);
-                      onBuild(p, t, k);
+                      onBuild(k, t, p);
                     }
                   : undefined
               }

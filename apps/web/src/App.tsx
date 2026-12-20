@@ -359,10 +359,11 @@ export default function App() {
       setPhase('explore');
       setBuildRequest({ knowledgeId, title, prompt });
       setView('lab');
-      setTimeout(() => setBuildRequest(null), 100);
     },
     [],
   );
+
+  const clearBuildRequest = useCallback(() => setBuildRequest(null), []);
 
   const patchParams = useCallback((patch: Partial<LensParams>) => {
     setParams((prev) => ({ ...prev, ...patch }));
@@ -673,6 +674,7 @@ export default function App() {
                 : null
             }
             buildRequest={buildRequest}
+            onBuildConsumed={clearBuildRequest}
             onExit={() => {
               setPhase('explore');
               setView(challenge ? 'hub' : 'map');

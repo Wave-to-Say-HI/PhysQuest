@@ -44,6 +44,8 @@ interface Props {
   onCapture?: (snapshot: CaptureSnapshot) => void;
   /** 用知识点提示词让 AI 搭 */
   buildRequest?: { knowledgeId: string; title: string; prompt: string } | null;
+  /** 搭建请求已发送给工作台后的回调，避免切回实验台时重复发送 */
+  onBuildConsumed?: () => void;
   /** 顶栏 ☰ 收起时回到上一页 */
   onExit?: () => void;
   onMessage?: (text: string) => void;
@@ -67,6 +69,7 @@ export default function ImmersiveLab({
   loadExperiment,
   onCapture,
   buildRequest,
+  onBuildConsumed,
   onExit,
   onMessage,
   aiConfig,
@@ -154,7 +157,8 @@ export default function ImmersiveLab({
       title: buildRequest.title,
       prompt: buildRequest.prompt,
     });
-  }, [buildRequest, ready, send]);
+    onBuildConsumed?.();
+  }, [buildRequest, onBuildConsumed, ready, send]);
 
   /* ---------- 把 Key 同步给工作台 ---------- */
   useEffect(() => {

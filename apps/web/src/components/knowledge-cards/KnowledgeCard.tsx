@@ -74,7 +74,7 @@ interface Props {
   /** 前置知识，用于把 id 翻成标题 */
   resolveKnowledge?: (id: string) => { title: string } | undefined;
   /** 点「去搭建」 */
-  onBuild?: (prompt: string, title: string, knowledgeId: string) => void;
+  onBuild?: (knowledgeId: string, title: string, prompt: string) => void;
   /** 点前置知识 */
   onJumpKnowledge?: (id: string) => void;
   /** 紧凑模式（弹层里用，字号小一点） */
@@ -292,7 +292,7 @@ export default function KnowledgeCard({
             {prompt && onBuild && (
               <button
                 className="btn-primary btn-small"
-                onClick={() => onBuild(prompt.prompt, card.title, card.id)}
+                onClick={() => onBuild(card.id, card.title, prompt.prompt)}
               >
                 去搭建 →
               </button>
