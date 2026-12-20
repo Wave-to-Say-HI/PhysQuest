@@ -88,8 +88,9 @@ export function buildReport(
 
   lines.push('## 三、完成情况');
   lines.push('');
-  const done = CHALLENGES.filter((c) => learner.completed[c.id]);
-  lines.push(`已完成 ${done.length} / ${CHALLENGES.length} 个挑战：`);
+  const allChallenges = [...CHALLENGES, ...AUTO_CHALLENGES];
+  const done = allChallenges.filter((c) => learner.completed[c.id]);
+  lines.push(`已完成 ${done.length} / ${allChallenges.length} 个挑战：`);
   done.forEach((c) => lines.push(`- ${c.title}`));
   lines.push('');
 
@@ -344,7 +345,11 @@ function triggerDownload(text: string, name: string) {
 
 /** 挑战 id → 人看得懂的标题（找不到就退回 id，不能空着） */
 function challengeLabel(id: string): string {
-  return CHALLENGES.find((c) => c.id === id)?.title ?? id;
+  return (
+    CHALLENGES.find((c) => c.id === id)?.title ??
+    AUTO_CHALLENGES.find((c) => c.id === id)?.title ??
+    id
+  );
 }
 
 /**
