@@ -37,7 +37,7 @@ export default function ResetPanel({ onResetProgress, onResetEverything, onClose
           <div>
             <h4>只清学习进度</h4>
             <p>
-              清掉参数记录、预测、已完成状态和错题。**主题和 AI 设置会保留。**
+              清掉参数记录、预测、已完成状态和错题。<b>主题和 AI 设置会保留。</b>
               适合：同一台电脑换下一批学生用。
             </p>
           </div>
@@ -67,7 +67,7 @@ export default function ResetPanel({ onResetProgress, onResetEverything, onClose
 
         {confirming && (
           <div className="gate" style={{ marginTop: 16 }}>
-            这一步做了改不回来。再点一次右边那个按钮确认。
+            这一步做了改不回来。点下方「确认执行」按钮确认重置。
           </div>
         )}
 
