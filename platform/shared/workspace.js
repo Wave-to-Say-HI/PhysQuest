@@ -164,7 +164,7 @@ export function normalizeDesign(input){
   }
   if(d.type!=='assembly'||!Array.isArray(input.components)||!input.components.length||input.components.length>24)throw new Error('组合器具需要 1–24 个部件');
   d.components=input.components.map(part=>{const c=component(part.kind,{...part,params:{...component(part.kind).params,...part.params}});return validateComponent(c);});
-  d.connections=(input.connections||[]).map(l=>({id:l.id||uid(),gain:l.gain??1,...l}));
+  d.connections=(input.connections||[]).map(l=>({...l,id:l.id||uid(),gain:l.gain??1}));
   validateExperiment({...blankExperiment(d.name),components:d.components,connections:d.connections});
   d.ports=input.ports||[];d.bindings=input.bindings||{};
   if(!Array.isArray(d.ports)||d.ports.length>24||new Set(d.ports.map(p=>p.name)).size!==d.ports.length)throw new Error('公开端子名称需要唯一，最多 24 个');
