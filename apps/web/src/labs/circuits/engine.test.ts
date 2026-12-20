@@ -63,4 +63,11 @@ describe('电路引擎', () => {
     const r = solveCircuit(P({ mode: 'closed', emf: 12, internal: 0, r1: 6, time: 10 }));
     expect(close(r.heat, 4 * 6 * 10, 1)).toBe(true);
   });
+
+  it('并联某支路短路（R1 = 0）时总电流全经短路支路', () => {
+    const r = solveCircuit(P({ mode: 'parallel', emf: 12, internal: 2, r1: 0, r2: 10 }));
+    expect(close(r.current, 6)).toBe(true);
+    expect(close(r.i1, 6)).toBe(true);
+    expect(close(r.i2, 0)).toBe(true);
+  });
 });

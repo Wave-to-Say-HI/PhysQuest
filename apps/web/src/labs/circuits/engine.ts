@@ -101,8 +101,19 @@ export function solveCircuit(p: CircuitParams): CircuitMetrics {
   } else if (mode === 'parallel') {
     v1 = terminal;
     v2 = terminal;
-    i1 = r1 > 0 ? terminal / r1 : 0;
-    i2 = r2 > 0 ? terminal / r2 : 0;
+    if (r1 <= 0 && r2 <= 0) {
+      i1 = current / 2;
+      i2 = current / 2;
+    } else if (r1 <= 0) {
+      i1 = current;
+      i2 = 0;
+    } else if (r2 <= 0) {
+      i1 = 0;
+      i2 = current;
+    } else {
+      i1 = terminal / r1;
+      i2 = terminal / r2;
+    }
   } else {
     i1 = current;
     v1 = terminal;
