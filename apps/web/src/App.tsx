@@ -75,6 +75,31 @@ function readDeepLink() {
 
 const DEEP = readDeepLink();
 
+function resolveDeepChallenge(): Challenge | null {
+  if (!DEEP.challenge) return null;
+  const hand = CHALLENGES.find((c) => c.id === DEEP.challenge);
+  if (hand) return hand;
+  // 自动挑战（编号由知识点派生，例如 CH-K-M2-05 / CH-AC-02）也能通过 URL 直接打开
+  const auto = AUTO_CHALLENGES.find((c) => c.id === DEEP.challenge);
+  if (!auto) return null;
+  return {
+    id: auto.id,
+    labId: auto.labId,
+    title: auto.title,
+    brief: auto.brief,
+    hint: auto.hint,
+    winCondition: { metric: 'm', op: '<', value: 0 },
+    multiAnswer: true,
+    knowledgeIds: auto.knowledgeIds,
+    misconceptionIds: auto.misconceptionIds,
+    demoScriptId: '',
+    difficulty: 'beginner',
+    prediction: auto.prediction,
+  };
+}
+
+const INITIAL_CHALLENGE = resolveDeepChallenge();
+
 /** 参数键 → 中文名。用于「探索记录」里把 u / f / screenX 这种键翻成人话 */
 const PARAM_LABEL: Record<string, string> = {
   // 光学
@@ -111,47 +136,35 @@ export default function App() {
     // URL 里明确指定了就用它 —— 即使带 clean=1 也一样
     const fromUrl = labById(DEEP.lab);
     if (fromUrl) return fromUrl.id;
+    // 分享链接可能只带 ?challenge=...&view=lab，按挑战自身所属模块回填
+    if (INITIAL_CHALLENGE) {
+      const fromChallenge = labById(INITIAL_CHALLENGE.labId);
+      if (fromChallenge) return fromChallenge.id;
+    }
     if (DEEP.clean) return null;
     const v = localStorage.getItem(LAB_KEY);
     return labById(v) ? (v as LabId) : null;
   });
   const lab = labById(labId);
   /** ★ 不再默认给第一个挑战，而是 null */
-  const [challenge, setChallenge] = useState<Challenge | null>(() => {
-    if (!DEEP.challenge) return null;
-    const hand = CHALLENGES.find((c) => c.id === DEEP.challenge);
-    if (hand) return hand;
-    // 自动挑战（编号由知识点派生，例如 CH-K-M2-05 / CH-AC-02）也能通过 URL 直接打开
-    const auto = AUTO_CHALLENGES.find((c) => c.id === DEEP.challenge);
-    if (!auto) return null;
-    return {
-      id: auto.id,
-      labId: auto.labId,
-      title: auto.title,
-      brief: auto.brief,
-      hint: auto.hint,
-      winCondition: { metric: 'm', op: '<', value: 0 },
-      multiAnswer: true,
-      knowledgeIds: auto.knowledgeIds,
-      misconceptionIds: auto.misconceptionIds,
-      demoScriptId: '',
-      difficulty: 'beginner',
-      prediction: auto.prediction,
-    };
-  });
+  const [challenge, setChallenge] = useState<Challenge | null>(() => INITIAL_CHALLENGE);
   const [phase, setPhase] = useState<Phase>(() =>
-    DEEP.challenge && !loadLearner().predictions[DEEP.challenge] ? 'predict' : 'explore',
+    INITIAL_CHALLENGE && !learner.predictions[INITIAL_CHALLENGE.id] ? 'predict' : 'explore',
   );
   const [params, setParams] = useState<LensParams>(DEFAULT_LENS_PARAMS);
   const [activeSlider, setActiveSlider] = useState<keyof LensParams | null>(null);
   const [showRays, setShowRays] = useState(true);
   const [showVirtual, setShowVirtual] = useState(true);
-  const [prediction, setPrediction] = useState<number | null>(null);
+  const [prediction, setPrediction] = useState<number | null>(() =>
+    INITIAL_CHALLENGE ? (learner.predictions[INITIAL_CHALLENGE.id]?.chosenIndex ?? null) : null,
+  );
   const [locked, setLocked] = useState<LockedRun | null>(null);
   /** 锁定后给一条非阻断提示：建议去题库，但不强制 */
   const [lockedNotice, setLockedNotice] = useState(false);
 
-  const [reflection, setReflectionDraft] = useState('');
+  const [reflection, setReflectionDraft] = useState(() =>
+    INITIAL_CHALLENGE ? (learner.reflections[INITIAL_CHALLENGE.id]?.text ?? '') : '',
+  );
   const [aiOpen, setAiOpen] = useState(false);
   const [aiWidth, setAiWidth] = useState(() => {
     const v = Number(localStorage.getItem('physquest.ai.width.v1'));
@@ -639,8 +652,12 @@ export default function App() {
                 difficulty: 'beginner',
                 prediction: c.prediction,
               });
-              setPhase(c.prediction ? 'predict' : 'explore');
-                      setView('lab');
+              const existingPred = learner.predictions[c.id];
+              setPrediction(existingPred?.chosenIndex ?? null);
+              setLocked(null);
+              setReflectionDraft(learner.reflections[c.id]?.text ?? '');
+              setPhase(existingPred ? 'explore' : c.prediction ? 'predict' : 'explore');
+              setView('lab');
             }}
             onBackToMap={() => setView('map')}
           />
