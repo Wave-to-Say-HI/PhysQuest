@@ -229,6 +229,72 @@ export function buildChecks(facts: RunFact[]): CheckRow[] {
     rows.push({ id: `T${++n}`, claim, verdict });
   };
 
+  const hasOptics = facts.some(
+    (f) =>
+      f.lens !== undefined ||
+      f.metrics.v !== undefined ||
+      f.metrics.m !== undefined ||
+      f.metrics.imageHeight !== undefined ||
+      f.metrics.blurDiameter !== undefined ||
+      f.metrics.screenHasImage !== undefined ||
+      f.metrics.relativeIlluminance !== undefined ||
+      f.metrics.real !== undefined,
+  );
+
+  // 非光学通用对照表 T：基于真实引擎通道数值自动生成「相邻变化 / 首末对比 / 单点读数」事实行
+  if (facts.length > 0 && !hasOptics) {
+    const channelKeys: Array<{ key: string; label: string; unit: string }> = [];
+    const seen = new Set<string>();
+    for (const f of facts) {
+      for (const [key, ch] of Object.entries(f.channels)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        channelKeys.push({ key, label: ch.label || key, unit: ch.unit || '' });
+        if (channelKeys.length >= 6) break;
+      }
+      if (channelKeys.length >= 6) break;
+    }
+
+    const pairGeneric = (a: RunFact, b: RunFact, tag = '') => {
+      const suffix = tag ? `（${tag}）` : '';
+      for (const col of channelKeys) {
+        const ca = a.channels[col.key];
+        const cb = b.channels[col.key];
+        const va = ca && ca.valid !== false ? fin(ca.value) : null;
+        const vb = cb && cb.valid !== false ? fin(cb.value) : null;
+        const c = cmp(va, vb);
+        if (c === null) {
+          push(`${b.id} 的「${col.label}」与 ${a.id} 无法比较${suffix}`, 'unknown');
+        } else if (c === 0) {
+          push(`${b.id} 的「${col.label}」与 ${a.id} 相等${suffix}`, 'yes');
+        } else {
+          push(`${b.id} 的「${col.label}」比 ${a.id} ${c === 1 ? '大' : '小'}${suffix}`, 'yes');
+        }
+      }
+    };
+
+    for (let i = 1; i < facts.length; i++) {
+      pairGeneric(facts[i - 1], facts[i], `相邻 ${i}`);
+    }
+    if (facts.length >= 3) {
+      pairGeneric(facts[0], facts[facts.length - 1], '首末两条');
+    }
+    for (const f of facts) {
+      for (const col of channelKeys) {
+        const ch = f.channels[col.key];
+        const val = ch && ch.valid !== false ? fin(ch.value) : null;
+        const unit = col.unit ? ` ${col.unit}` : '';
+        push(
+          val === null
+            ? `${f.id} 的「${col.label}」无定义`
+            : `${f.id} 的「${col.label}」是 ${fmt(val)}${unit}`,
+          val === null ? 'unknown' : 'yes',
+        );
+      }
+    }
+    return rows;
+  }
+
   const pair = (a: RunFact, b: RunFact, tag = '') => {
     const suffix = tag ? `（${tag}）` : '';
     // a · |m|

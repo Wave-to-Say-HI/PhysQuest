@@ -17,8 +17,13 @@ import type { AIConfig } from '../../ai/client';
 import { isConfigured, loadAIConfig } from '../../ai/client';
 import type { LearnerState } from '../../core/contracts';
 import { capturesFor, focusOf, loadCaptures } from '../../core/grading/capture-store';
+import {
+  dynamicChannelColumns,
+  factFromCapture,
+  isOpticsFacts,
+} from '../../core/grading/comparison';
 import { gradeExperiment } from '../../core/grading/grade';
-import { loadRubric, CHANNEL_LABEL } from '../../core/grading/rubric';
+import { loadRubric, observationLabelFromFacts } from '../../core/grading/rubric';
 import { fmt } from '../../core/grading/rules';
 import type {
   Band,
@@ -44,17 +49,18 @@ import type { ChallengeRef } from '../../core/grading/build-input';
  * 这里从真实活动里推：最近一次记录（快照 / 锁定）> 最近写过的反思。
  * ========================================================== */
 
-export function pickGradeChallenge(
+export function listGradableChallenges(
   learner: LearnerState,
   captures: ReturnType<typeof capturesFor>,
-): { ref: ChallengeRef; why: string } | null {
+): Array<{ ref: ChallengeRef; why: string }> {
   const seen = new Set<string>();
+  const out: Array<{ ref: ChallengeRef; why: string }> = [];
   const candidate = (id: string) => {
-    if (!id || seen.has(id)) return null;
+    if (!id || seen.has(id)) return;
     seen.add(id);
     const hand = CHALLENGES.find((c) => c.id === id);
     if (hand) {
-      return {
+      out.push({
         ref: {
           id: hand.id,
           title: hand.title,
@@ -64,11 +70,12 @@ export function pickGradeChallenge(
           winCondition: hand.winCondition,
         } satisfies ChallengeRef,
         why: '手写挑战',
-      };
+      });
+      return;
     }
     const auto = AUTO_CHALLENGES.find((c) => c.id === id);
     if (auto) {
-      return {
+      out.push({
         ref: {
           id: auto.id,
           title: auto.title,
@@ -79,33 +86,32 @@ export function pickGradeChallenge(
           // 判出来没有意义，所以干脆不给 —— goalMet 会是 'unknown'。
         } satisfies ChallengeRef,
         why: '自动挑战（目标判定不可用）',
-      };
+      });
     }
-    return null;
   };
 
   // ① 最近有快照的挑战（快照数组是最新在前）
   for (const c of captures) {
     const id = sourceChallengeId(c);
-    if (!id) continue;
-    const hit = candidate(id);
-    if (hit) return hit;
+    if (id) candidate(id);
   }
   // ② 最近锁定的挑战
   const runs = [...learner.runs].sort((a, b) => b.lockedAt - a.lockedAt);
-  for (const r of runs) {
-    const hit = candidate(r.challengeId);
-    if (hit) return hit;
-  }
+  for (const r of runs) candidate(r.challengeId);
   // ③ 最近写反思的挑战
   const reflections = Object.entries(learner.reflections).sort(
     (a, b) => (b[1]?.updatedAt ?? 0) - (a[1]?.updatedAt ?? 0),
   );
-  for (const [id] of reflections) {
-    const hit = candidate(id);
-    if (hit) return hit;
-  }
-  return null;
+  for (const [id] of reflections) candidate(id);
+
+  return out;
+}
+
+export function pickGradeChallenge(
+  learner: LearnerState,
+  captures: ReturnType<typeof capturesFor>,
+): { ref: ChallengeRef; why: string } | null {
+  return listGradableChallenges(learner, captures)[0] ?? null;
 }
 
 function sourceChallengeId(snap: unknown): string | null {
@@ -125,6 +131,9 @@ interface Props {
   onGrade?: (g: GradeResult) => void;
   /** 指定评哪一关。不传就自己推（pickGradeChallenge） */
   challenge?: ChallengeRef | null;
+  /** 可供切换评分的全部已做关卡（由外层 ReportView 传入，同步第七节报告） */
+  challengeOptions?: Array<{ ref: ChallengeRef; why: string }>;
+  onSelectChallenge?: (challengeId: string) => void;
   /** 为了测试方便注入；生产里不传，内部读 ai/client 的配置 */
   aiConfig?: AIConfig | null;
   /** 测试注入：不真的发请求 */
@@ -136,6 +145,8 @@ export default function GradingPanel({
   grade: gradeProp,
   onGrade,
   challenge,
+  challengeOptions,
+  onSelectChallenge,
   aiConfig,
   gradeFn,
 }: Props) {
@@ -149,6 +160,10 @@ export default function GradingPanel({
   const challengeId = target?.id ?? '';
 
   const rubric = useMemo(() => (challengeId ? loadRubric(challengeId) : null), [challengeId]);
+  const targetFactsForLabels = useMemo(() => {
+    if (!challengeId) return [] as RunFact[];
+    return capturesFor(challengeId, captures).map((c, i) => factFromCapture(c, i));
+  }, [challengeId, captures]);
 
   const [innerGrade, setInnerGrade] = useState<GradeResult | null>(() =>
     challengeId ? loadGrade(challengeId) : null,
@@ -247,16 +262,51 @@ export default function GradingPanel({
         </div>
       ) : (
         <>
-          <div className="grade-note" style={{ marginBottom: 10 }}>
-            本次评分对象：<b>{target.title}</b>
-            {!rubric && '（这一关还没有评分标准，只评器具和变量控制）'}
-            {!aiReady && '（没配 AI：只给本地三个维度，D4 需要配置 AI 才能评价你的反思）'}
+          <div
+            className="grade-note"
+            style={{
+              marginBottom: 10,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '6px 10px',
+              alignItems: 'center',
+            }}
+          >
+            <span>本次评分对象：</span>
+            {challengeOptions && challengeOptions.length > 1 && onSelectChallenge ? (
+              <select
+                className="card-filter"
+                aria-label="切换评分关卡"
+                value={target.id}
+                disabled={busy}
+                onChange={(e) => onSelectChallenge(e.target.value)}
+                style={{ padding: '4px 10px', fontSize: 13 }}
+              >
+                {challengeOptions.map((opt) => (
+                  <option key={opt.ref.id} value={opt.ref.id}>
+                    {opt.ref.title}（{opt.ref.id}）
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <b>{target.title}</b>
+            )}
+            {!rubric && <span>（这一关还没有评分标准，只评器具和变量控制）</span>}
+            {!aiReady && (
+              <span>（没配 AI：只给本地三个维度，D4 需要配置 AI 才能评价你的反思）</span>
+            )}
           </div>
 
           {options.length > 0 && (
             <ObservationPicker
               options={options}
               seen={seen}
+              resolveLabel={(k) =>
+                observationLabelFromFacts(
+                  k,
+                  grade?.evidence.facts.length ? grade.evidence.facts : targetFactsForLabels,
+                )
+              }
               onToggle={toggleSeen}
               disabled={busy}
             />
@@ -408,6 +458,64 @@ function Claims({ claims }: { claims: GradeResult['claims'] }) {
 
 function FactsTable({ facts }: { facts: RunFact[] }) {
   if (facts.length === 0) return <div className="grade-note">没有记录。</div>;
+
+  if (!isOpticsFacts(facts)) {
+    const cols = dynamicChannelColumns(facts, 8);
+    if (cols.length === 0) {
+      return (
+        <div className="md-table-wrap">
+          <table className="md-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>器具数</th>
+                <th>引擎状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              {facts.map((f) => (
+                <tr key={f.id} data-ref={f.id}>
+                  <td>{f.id}</td>
+                  <td>{f.componentCount}</td>
+                  <td>{f.engineError ?? '正常（无通道读数）'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    return (
+      <div className="md-table-wrap">
+        <table className="md-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              {cols.map((c) => (
+                <th key={c.key}>{c.unit ? `${c.label} (${c.unit})` : c.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {facts.map((f) => (
+              <tr key={f.id} data-ref={f.id}>
+                <td>{f.id}</td>
+                {cols.map((c) => {
+                  const ch = f.channels[c.key];
+                  return (
+                    <td key={c.key}>
+                      {!ch ? '—' : ch.valid === false ? '无定义' : fmt(ch.value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
   return (
     <div className="md-table-wrap">
       <table className="md-table">
@@ -515,11 +623,13 @@ function ChecksTable({ rows }: { rows: GradeResult['evidence']['checks'] }) {
 function ObservationPicker({
   options,
   seen,
+  resolveLabel,
   onToggle,
   disabled,
 }: {
   options: string[];
   seen: string[];
+  resolveLabel: (suffix: string) => string;
   onToggle: (suffix: string) => void;
   disabled: boolean;
 }) {
@@ -538,7 +648,7 @@ function ObservationPicker({
               disabled={disabled}
               onChange={() => onToggle(k)}
             />
-            {CHANNEL_LABEL[k] ?? k}
+            {resolveLabel(k)}
           </label>
         ))}
       </div>

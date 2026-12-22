@@ -299,27 +299,91 @@ function timeCell(f: RunFact): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
+export interface DynamicChannelColumn {
+  key: string;
+  label: string;
+  unit: string;
+}
+
+/** 判断这组事实是否属于凸透镜光具座光学数据（兼容空数组默认光学排版） */
+export function isOpticsFacts(facts: RunFact[]): boolean {
+  if (facts.length === 0) return true;
+  return facts.some(
+    (f) =>
+      f.lens !== undefined ||
+      f.metrics.v !== undefined ||
+      f.metrics.m !== undefined ||
+      f.metrics.blurDiameter !== undefined ||
+      f.metrics.screenHasImage !== undefined ||
+      f.metrics.relativeIlluminance !== undefined,
+  );
+}
+
+/** 从非光学快照中自动提取最多 maxCols 个有代表性的通道列（按首次出现顺序去重） */
+export function dynamicChannelColumns(facts: RunFact[], maxCols = 8): DynamicChannelColumn[] {
+  const seen = new Map<string, DynamicChannelColumn>();
+  for (const f of facts) {
+    for (const [key, ch] of Object.entries(f.channels)) {
+      if (seen.has(key)) continue;
+      if (!ch || typeof ch.value !== 'number') continue;
+      seen.set(key, { key, label: ch.label || key, unit: ch.unit || '' });
+      if (seen.size >= maxCols) return [...seen.values()];
+    }
+  }
+  return [...seen.values()];
+}
+
 export function readingTableMarkdown(facts: RunFact[]): string[] {
   const lines: string[] = [];
-  lines.push('| 编号 | 时间 | 物距u | 焦距f | 光屏位置 | 像距v | 放大率m | 像高 | 弥散圆 | 光屏有像 | 相对照度 | 实像 |');
-  lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
+  if (isOpticsFacts(facts)) {
+    lines.push('| 编号 | 时间 | 物距u | 焦距f | 光屏位置 | 像距v | 放大率m | 像高 | 弥散圆 | 光屏有像 | 相对照度 | 实像 |');
+    lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
+    for (const f of facts) {
+      lines.push(
+        `| ${[
+          f.id,
+          timeCell(f),
+          f.lens ? fmt(f.lens.u, 1) : '—',
+          f.lens ? fmt(f.lens.f, 1) : '—',
+          f.lens?.screenX !== undefined ? fmt(f.lens.screenX, 1) : '—',
+          f.metrics.v !== undefined ? fmt(f.metrics.v) : '—',
+          f.metrics.m !== undefined ? fmt(f.metrics.m) : '—',
+          f.metrics.imageHeight !== undefined ? fmt(f.metrics.imageHeight) : '—',
+          f.metrics.blurDiameter !== undefined ? fmt(f.metrics.blurDiameter) : '—',
+          yesNo(f.metrics.screenHasImage),
+          f.metrics.relativeIlluminance !== undefined ? fmt(f.metrics.relativeIlluminance, 3) : '—',
+          yesNo(f.metrics.real),
+        ].join(' | ')} |`,
+      );
+    }
+    return lines;
+  }
+
+  const cols = dynamicChannelColumns(facts, 8);
+  if (cols.length === 0) {
+    lines.push('| 编号 | 时间 | 器具数 | 引擎状态 |');
+    lines.push('|---|---|---|---|');
+    for (const f of facts) {
+      lines.push(`| ${f.id} | ${timeCell(f)} | ${f.componentCount} | ${f.engineError ?? '正常（无通道读数）'} |`);
+    }
+    return lines;
+  }
+
+  const header = ['编号', '时间', ...cols.map((c) => (c.unit ? `${c.label}(${c.unit})` : c.label))];
+  lines.push(`| ${header.map((h) => h.replace(/\|/g, '｜')).join(' | ')} |`);
+  lines.push(`|${header.map(() => '---').join('|')}|`);
   for (const f of facts) {
-    lines.push(
-      `| ${[
-        f.id,
-        timeCell(f),
-        f.lens ? fmt(f.lens.u, 1) : '—',
-        f.lens ? fmt(f.lens.f, 1) : '—',
-        f.lens?.screenX !== undefined ? fmt(f.lens.screenX, 1) : '—',
-        f.metrics.v !== undefined ? fmt(f.metrics.v) : '—',
-        f.metrics.m !== undefined ? fmt(f.metrics.m) : '—',
-        f.metrics.imageHeight !== undefined ? fmt(f.metrics.imageHeight) : '—',
-        f.metrics.blurDiameter !== undefined ? fmt(f.metrics.blurDiameter) : '—',
-        yesNo(f.metrics.screenHasImage),
-        f.metrics.relativeIlluminance !== undefined ? fmt(f.metrics.relativeIlluminance, 3) : '—',
-        yesNo(f.metrics.real),
-      ].join(' | ')} |`,
-    );
+    const cells = [
+      f.id,
+      timeCell(f),
+      ...cols.map((c) => {
+        const ch = f.channels[c.key];
+        if (!ch) return '—';
+        if (ch.valid === false) return '无定义';
+        return fmt(ch.value);
+      }),
+    ];
+    lines.push(`| ${cells.join(' | ')} |`);
   }
   return lines;
 }

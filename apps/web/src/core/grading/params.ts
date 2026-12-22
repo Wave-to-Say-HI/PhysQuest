@@ -21,7 +21,25 @@ export type LabParamsTable = {
   exempt: string[];
 };
 
-const OPTICS_COUNTED = ['u', 'f', 'h', 'lensDiameter', 'maskTop'];
+const OPTICS_COUNTED = [
+  'u',
+  'f',
+  'h',
+  'lensDiameter',
+  'maskTop',
+  'focal',
+  'angle',
+  'n1',
+  'n2',
+  'opening',
+  'transmission',
+  'objectHeight',
+  'objectDistance',
+  'holeDistance',
+  'holeDiameter',
+  'axialLength',
+  'correction',
+];
 const OPTICS_EXEMPT = [
   // 光屏是承接面，学生为了让像对上必须跟着挪它
   'screenX',
@@ -42,10 +60,38 @@ const MECH_COUNTED = [
   'damping',
   'angle',
   'friction',
+  'fx',
+  'fy',
+  'fz',
+  'tx',
+  'ty',
+  'tz',
+  'linear',
+  'quadratic',
+  'amplitude',
+  'frequency',
+  'loadMass',
+  'strands',
+  'efficiency',
+  'gravity',
 ];
 const MECH_EXEMPT = ['position', 'fixed', 'restitution', 'length', 'width', 'height', 'depth', 'radius', 'spin'];
 
-const CIRCUIT_COUNTED = ['voltage', 'resistance', 'capacitance', 'inductance', 'current', 'frequency'];
+const CIRCUIT_COUNTED = [
+  'voltage',
+  'resistance',
+  'capacitance',
+  'inductance',
+  'current',
+  'frequency',
+  'ratio',
+  'closed',
+  'amplitude',
+  'offset',
+  'charge',
+  'strength',
+  'moment',
+];
 const CIRCUIT_EXEMPT = [
   // 内阻是器材固有属性
   'internal',
@@ -55,16 +101,34 @@ const CIRCUIT_EXEMPT = [
   // 通电时间是「观察多久」，不是电路条件
   'time',
   'mode',
+  'position',
+  'fixed',
 ];
 
-const ACOUSTICS_COUNTED = ['frequency', 'amplitude', 'phase', 'speed'];
-const ACOUSTICS_EXEMPT = ['position', 'gain', 'radius'];
+const ACOUSTICS_COUNTED = ['frequency', 'amplitude', 'phase', 'speed', 'angle', 'directivity'];
+const ACOUSTICS_EXEMPT = ['position', 'gain', 'radius', 'fixed'];
+
+const THERMAL_COUNTED = [
+  'temperature',
+  'power',
+  'radius',
+  'conductivity',
+  'length',
+  'area',
+  'heatCapacity',
+  'responseTime',
+  'moles',
+  'volume',
+  'gamma',
+];
+const THERMAL_EXEMPT = ['position', 'fixed'];
 
 export const LAB_PARAMS: Record<string, LabParamsTable> = {
   'optics-lens': { counted: OPTICS_COUNTED, exempt: OPTICS_EXEMPT },
   mechanics: { counted: MECH_COUNTED, exempt: MECH_EXEMPT },
   circuits: { counted: CIRCUIT_COUNTED, exempt: CIRCUIT_EXEMPT },
   acoustics: { counted: ACOUSTICS_COUNTED, exempt: ACOUSTICS_EXEMPT },
+  thermal: { counted: THERMAL_COUNTED, exempt: THERMAL_EXEMPT },
 };
 
 /**

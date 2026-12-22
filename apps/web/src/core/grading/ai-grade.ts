@@ -194,6 +194,9 @@ export function allowedNumbers(input: GradingInput): Set<string> {
 
   for (const f of input.facts) {
     for (const v of Object.values(f.metrics)) if (typeof v === 'number') addBoth(v);
+    for (const ch of Object.values(f.channels)) {
+      if (ch.valid !== false && typeof ch.value === 'number') addBoth(ch.value);
+    }
     for (const p of Object.values(f.params)) {
       for (const v of Object.values(p)) if (typeof v === 'number') addBoth(v);
     }

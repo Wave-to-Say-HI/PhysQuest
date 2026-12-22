@@ -8,14 +8,70 @@ import {
   previewImport,
   type LearnerImportSummary,
 } from '../../core/persistence';
-import { AUTO_CHALLENGES, CHALLENGES, KNOWLEDGE, MISCONCEPTIONS } from '../../data/content';
+import { ALL_CARDS, AUTO_CHALLENGES, CHALLENGES, MISCONCEPTIONS } from '../../data/content';
 import type { GradeResult } from '../../core/grading/types';
 import { BAND_LABEL, DIM_LABEL, LEVEL_LABEL, W } from '../../core/grading/types';
+import { isOpticsFacts, readingTableMarkdown } from '../../core/grading/comparison';
 import { fmt } from '../../core/grading/rules';
 import { MarkdownLite } from './MarkdownLite';
-import GradingPanel, { pickGradeChallenge } from './GradingPanel';
+import GradingPanel, { listGradableChallenges } from './GradingPanel';
 import { TeacherSummaryPanel } from './TeacherSummaryPanel';
 import { loadCaptures } from '../../core/grading/capture-store';
+
+const MODULE_TITLE: Record<string, string> = {
+  'optics-lens': '光学',
+  mechanics: '力与运动',
+  circuits: '电路与电流',
+  acoustics: '声与波',
+  thermal: '热学',
+};
+
+const MODULE_BOUNDARIES: Record<string, string[]> = {
+  'optics-lens': [
+    '光学：薄透镜采用近轴近似（忽略球差与色差），几何光线按直线传播，未考虑衍射与偏振；',
+  ],
+  mechanics: [
+    '力与运动：刚体采用 Cannon 动力学与接触摩擦模型，弹簧/阻尼器作用于质心，不包含柔体形变；',
+  ],
+  circuits: [
+    '电路与电流：采用节点电压法与后向欧拉暂态求解，电压表（10 MΩ）和电流表（1 mΩ）含有限内阻；',
+  ],
+  acoustics: [
+    '声与波：采用自由场球面波线性叠加模型，不模拟声波反射、泛音音色或多普勒频移；',
+  ],
+  thermal: [
+    '热学：温度计为一阶热滞后，导热棒按傅里叶定律求解，理想气体活塞缸按 PV = nRT 求解，暂不含相变与辐射；',
+  ],
+};
+
+function resolveRunLabId(challengeId: string, explicitLabId?: string): string {
+  if (explicitLabId && MODULE_TITLE[explicitLabId]) return explicitLabId;
+  const ch =
+    CHALLENGES.find((c) => c.id === challengeId) ??
+    AUTO_CHALLENGES.find((c) => c.id === challengeId);
+  if (ch?.labId && MODULE_TITLE[ch.labId]) return ch.labId;
+  return 'optics-lens';
+}
+
+export function reportScope(learner: LearnerState, grade: GradeResult | null = null): {
+  labIds: string[];
+  heading: string;
+  fileSlug: string;
+} {
+  const set = new Set<string>();
+  for (const r of learner.runs) set.add(resolveRunLabId(r.challengeId, r.labId));
+  if (grade?.challengeId) set.add(resolveRunLabId(grade.challengeId));
+  const labIds = [...set];
+  if (labIds.length === 1) {
+    const label = MODULE_TITLE[labIds[0]] ?? '物理探究';
+    return { labIds, heading: `# ${label} · 学习报告`, fileSlug: label };
+  }
+  return {
+    labIds,
+    heading: '# 探理实验室 · 学习报告',
+    fileSlug: '学习报告',
+  };
+}
 
 interface Props {
   learner: LearnerState;
@@ -40,9 +96,10 @@ export function buildReport(
   grade: GradeResult | null = null,
 ): string {
   const runs = learner.runs.slice(-8);
+  const scope = reportScope(learner, grade);
   const lines: string[] = [];
 
-  lines.push('# 凸透镜成像 · 学习报告');
+  lines.push(scope.heading);
   lines.push('');
   lines.push(`生成时间：${new Date().toLocaleString('zh-CN')}`);
   lines.push(`本次挑战：${challengeTitle}`);
@@ -50,9 +107,10 @@ export function buildReport(
 
   lines.push('## 一、模型声明（这份报告的计算边界）');
   lines.push('');
-  lines.push('- 采用薄透镜近轴近似，忽略球差与色差；');
-  lines.push('- 光线按几何光学直线传播，未考虑衍射；');
-  lines.push('- 透镜口径、物高为教学设定值，不代表真实器材规格；');
+  const boundaryLabs = scope.labIds.length > 0 ? scope.labIds : ['optics-lens'];
+  for (const lid of boundaryLabs) {
+    for (const note of MODULE_BOUNDARIES[lid] ?? []) lines.push(`- ${note}`);
+  }
   lines.push('- 所有数值由本地确定性引擎计算，AI 不参与计算。');
   lines.push('');
 
@@ -61,10 +119,15 @@ export function buildReport(
   if (runs.length === 0) {
     lines.push('_还没有锁定任何一组参数。_');
   } else {
-    // 不再硬编码光学的 u/f/v/m 四列 —— 平台有五个模块，记录要通用。
-    // 每行显示：序号 · 挑战名 · 参数摘要 · 结果 · 我的预测
-    lines.push('| # | 挑战 | 参数 | 结果 | 我的预测 |');
-    lines.push('|---|---|---|---|---|');
+    // 通用全五模块探索记录表：含自评星级与选参理由（如有）
+    const hasMeta = runs.some((r) => r.rating !== undefined || Boolean(r.reason));
+    if (hasMeta) {
+      lines.push('| # | 挑战 | 参数 | 结果 | 我的预测 | 自评与理由 |');
+      lines.push('|---|---|---|---|---|---|');
+    } else {
+      lines.push('| # | 挑战 | 参数 | 结果 | 我的预测 |');
+      lines.push('|---|---|---|---|---|');
+    }
     runs.forEach((r, i) => {
       const ch =
         CHALLENGES.find((c) => c.id === r.challengeId) ??
@@ -79,9 +142,17 @@ export function buildReport(
         : '—';
       // 结论：优先用这一关自己的 summary；老记录只有光学 metrics 时退回它的 description
       const conclusion = r.summary ?? r.metrics?.description ?? '—';
-      lines.push(
-        `| ${i + 1} | ${ch?.title ?? r.challengeId} | ${paramText} | ${conclusion} | ${pred} |`,
-      );
+      if (hasMeta) {
+        const stars = r.rating !== undefined ? '★'.repeat(r.rating) : '';
+        const metaText = [stars, r.reason ?? ''].filter(Boolean).join(' ') || '—';
+        lines.push(
+          `| ${i + 1} | ${cell(ch?.title ?? r.challengeId)} | ${cell(paramText)} | ${cell(conclusion)} | ${cell(pred)} | ${cell(metaText)} |`,
+        );
+      } else {
+        lines.push(
+          `| ${i + 1} | ${cell(ch?.title ?? r.challengeId)} | ${cell(paramText)} | ${cell(conclusion)} | ${cell(pred)} |`,
+        );
+      }
     });
   }
   lines.push('');
@@ -111,7 +182,7 @@ export function buildReport(
   lines.push('## 五、这次涉及的知识点');
   lines.push('');
   learned.forEach((id) => {
-    const k = KNOWLEDGE.find((x) => x.id === id);
+    const k = ALL_CARDS.find((x) => x.id === id);
     if (k) lines.push(`- ${k.id} **${k.title}**：${k.oneLine}`);
   });
   lines.push('');
@@ -149,7 +220,7 @@ export function buildReport(
     lines.push('');
     if (grade.evidence.facts.length === 0) {
       lines.push('_没有记录。_');
-    } else {
+    } else if (isOpticsFacts(grade.evidence.facts)) {
       lines.push('| # | 物距u | 焦距f | 光屏位置 | 像距v | 放大率m | 像高 | 弥散圆 | 屏上有像 |');
       lines.push('|---|---|---|---|---|---|---|---|---|');
       for (const f of grade.evidence.facts) {
@@ -165,6 +236,8 @@ export function buildReport(
           } |`,
         );
       }
+    } else {
+      lines.push(...readingTableMarkdown(grade.evidence.facts));
     }
     lines.push('');
     lines.push('_以上所有数字由本地物理引擎计算，AI 未参与任何计算。_');
@@ -210,7 +283,18 @@ export default function ReportView({
    * 评分**只影响第七节的内容**，不影响任何按钮的可用状态（§5.3）。
    */
   const [grade, setGrade] = useState<GradeResult | null>(null);
-  const gradeTarget = useMemo(() => pickGradeChallenge(learner, loadCaptures()), [learner]);
+  const gradableList = useMemo(
+    () => listGradableChallenges(learner, loadCaptures()),
+    [learner],
+  );
+  const [selectedGradeId, setSelectedGradeId] = useState<string>('');
+  const gradeTarget = useMemo(() => {
+    if (selectedGradeId) {
+      const hit = gradableList.find((g) => g.ref.id === selectedGradeId);
+      if (hit) return hit;
+    }
+    return gradableList[0] ?? null;
+  }, [gradableList, selectedGradeId]);
 
   // 换关卡 / 导入学习记录后，把那一关已有的缓存评分读回来
   const cached = useMemo(
@@ -225,6 +309,7 @@ export default function ReportView({
     () => buildReport(learner, reflectionText, challengeTitle, effectiveGrade),
     [learner, reflectionText, challengeTitle, effectiveGrade],
   );
+  const scope = useMemo(() => reportScope(learner, effectiveGrade), [learner, effectiveGrade]);
 
   const hasReflection = reflectionText.trim().length >= 10;
   // 报告闸门：题库做完 + 反思写完，两个都要
@@ -234,7 +319,7 @@ export default function ReportView({
     const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `PhysQuest-凸透镜-${new Date().toISOString().slice(0, 10)}.md`;
+    a.download = `PhysQuest-${scope.fileSlug}-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -307,6 +392,11 @@ export default function ReportView({
       <GradingPanel
         learner={learner}
         challenge={gradeTarget?.ref ?? null}
+        challengeOptions={gradableList}
+        onSelectChallenge={(id) => {
+          setSelectedGradeId(id);
+          setGrade(null);
+        }}
         grade={effectiveGrade}
         onGrade={setGrade}
       />

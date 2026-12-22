@@ -14,7 +14,7 @@ import {
   checkTableMarkdown,
   readingTableMarkdown,
 } from './comparison';
-import { observationLabel } from './rubric';
+import { observationLabelFromFacts } from './rubric';
 import type { GradingInput } from './types';
 
 /* ============================================================
@@ -88,10 +88,10 @@ function scoreText(score: number | null): string {
 function requiredObservationsText(input: GradingInput): string {
   const req = input.challenge.requiredObservations;
   if (req.length === 0) return '这一关没有能落到通道上的观测项。';
-  const parts = req.map(observationLabel);
+  const parts = req.map((s) => observationLabelFromFacts(s, input.facts));
   const optional = input.challenge.optionalObservations;
   const tail = optional.length
-    ? `另可看（不加分，只写进评语）：${optional.map(observationLabel).join('、')}`
+    ? `另可看（不加分，只写进评语）：${optional.map((s) => observationLabelFromFacts(s, input.facts)).join('、')}`
     : '';
   return `必看：${parts.join('、')}。${tail}`;
 }
@@ -105,7 +105,7 @@ function unmappableText(input: GradingInput): string {
 function seenText(input: GradingInput): string {
   const seen = input.seenObservations;
   if (seen.length === 0) return '学生没有自报看过哪些读数。';
-  return seen.map(observationLabel).join('、');
+  return seen.map((s) => observationLabelFromFacts(s, input.facts)).join('、');
 }
 
 export function renderGradingPacket(input: GradingInput): string {
@@ -165,5 +165,5 @@ export function buildPrompt(input: GradingInput): { system: string; user: string
 
 /** 给 UI / 测试用：这一关该看什么（中文名） */
 export function requiredObservationsLabel(input: GradingInput): string {
-  return input.challenge.requiredObservations.map(observationLabel).join('、') || '（无）';
+  return input.challenge.requiredObservations.map((s) => observationLabelFromFacts(s, input.facts)).join('、') || '（无）';
 }
