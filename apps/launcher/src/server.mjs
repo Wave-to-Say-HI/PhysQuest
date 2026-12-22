@@ -106,6 +106,15 @@ async function proxyToFieldlab(req, res, url) {
     res.writeHead(upstream.status, out);
     res.end(buf);
   } catch (e) {
+    if (e?.code === 'BODY_TOO_LARGE') {
+      sendJSON(
+        res,
+        { error: 'payload_too_large', detail: `请求体超过上限（最大 ${Math.round(MAX_BODY_BYTES / (1024 * 1024))} MB）` },
+        413,
+        req.headers.origin ?? '',
+      );
+      return;
+    }
     const aborted = e.name === 'AbortError';
     // 如果 4317 服务未启动，但本地已有单文件离线版工作台，则直接降级返回它（浏览器端自带完整物理引擎）
     const standaloneHtml = join(REPO, 'platform', 'standalone', 'fieldlab.html');
@@ -227,9 +236,30 @@ function sendJSON(res, obj, status = 200, origin = '') {
   res.end(body);
 }
 
-async function readBody(req) {
+const MAX_BODY_BYTES = (() => {
+  const n = Number(CONFIG.maxBodyBytes);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 4 * 1024 * 1024;
+})();
+
+async function readBody(req, maxBytes = MAX_BODY_BYTES) {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    const err = new Error(`Payload too large (max ${maxBytes} bytes)`);
+    err.code = 'BODY_TOO_LARGE';
+    throw err;
+  }
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let total = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      const err = new Error(`Payload too large (max ${maxBytes} bytes)`);
+      err.code = 'BODY_TOO_LARGE';
+      throw err;
+    }
+    chunks.push(buf);
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -251,7 +281,7 @@ if (!existsSync(DIST)) {
  * ========================================================== */
 
 /** 重置实验台：删掉工作台在服务端的存储，工作台下次打开就是空白 */
-async function resetFieldlabWorkspace(res) {
+async function resetFieldlabWorkspace(res, origin = '') {
   const dir = process.env.FIELDLAB_DATA_DIR || join(REPO, 'platform', '.local');
   const paths = [
     join(dir, 'workspaces%2Flocal-user.json'),
@@ -266,8 +296,7 @@ async function resetFieldlabWorkspace(res) {
       /* 不存在就算了 */
     }
   }
-  res.writeHead(200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ ok: true, removed }));
+  sendJSON(res, { ok: true, removed }, 200, origin);
 }
 
 const server = createServer(async (req, res) => {
@@ -282,12 +311,21 @@ const server = createServer(async (req, res) => {
     }
 
     /* ---------- 重置实验台（删服务端存储） ---------- */
-    if (url.pathname === '/api/reset-workspace' && req.method === 'POST') {
+    if (url.pathname === '/api/reset-workspace') {
       if (!isAllowedOrigin(origin)) {
         sendJSON(res, { error: 'forbidden_origin', detail: '只允许本机页面调用' }, 403, origin);
         return;
       }
-      return resetFieldlabWorkspace(res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, corsHeaders(origin));
+        res.end();
+        return;
+      }
+      if (req.method !== 'POST') {
+        sendJSON(res, { error: 'method_not_allowed' }, 405, origin);
+        return;
+      }
+      return resetFieldlabWorkspace(res, origin);
     }
 
     /* ---------- 健康检查 ---------- */
@@ -318,6 +356,17 @@ const server = createServer(async (req, res) => {
     /* ---------- 静态文件 ---------- */
     await serveStatic(req, res, url.pathname);
   } catch (err) {
+    if (err?.code === 'BODY_TOO_LARGE') {
+      if (!res.headersSent) {
+        sendJSON(
+          res,
+          { error: 'payload_too_large', detail: `请求体超过上限（最大 ${Math.round(MAX_BODY_BYTES / (1024 * 1024))} MB）` },
+          413,
+          origin,
+        );
+      }
+      return;
+    }
     console.error(C.red('  请求出错：'), err);
     if (!res.headersSent) sendJSON(res, { error: 'internal' }, 500, origin);
   }
