@@ -4,64 +4,34 @@
 [![Deploy](https://github.com/Wave-to-Say-HI/PhysQuest/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/Wave-to-Say-HI/PhysQuest/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[中文](./README.md) · **English**
-
-> **Live demo** → https://wave-to-say-hi.github.io/PhysQuest/
-> (The online version is browser-only; the full interactive lab needs a local launcher — see "Run it" below.)
+[中文](./README.md) · **English** · **Live demo** → https://wave-to-say-hi.github.io/PhysQuest/
 
 ---
 
-An open-source physics inquiry platform spanning primary school through university.
+An open-source, zero-backend physics inquiry platform with **200 knowledge points** spanning six domains from primary school through university.
 
 **Guess first. Then experiment. Get proven wrong. Then understand.**
 
-Students drag a slider and watch the image on the screen grow and shrink. But before
-they touch anything, they have to commit to a guess — and once they submit it, it locks.
-Getting it wrong is the moment they remember.
-
-This is not "AI writes you a beautiful physics report." It is **"place a bet, get
-refuted, then work it out."**
+Before dragging a slider, students must lock in a physical prediction. Getting proven wrong by real engine readings is the moment they remember — and it works completely offline, with no AI key and no server required.
 
 ![Knowledge map](docs/screenshots/01-map.png)
 
 ---
 
-## Why this exists
+## Five interactive modules + six knowledge domains
 
-Most physics simulators work like this: drag a slider → watch an animation → close the tab.
-
-The problem is **you forget it immediately**. No suspense, no bet, no moment of being
-wrong means no memory.
-
-So the core of this product isn't the ray diagram (accurate as it is) — it's **that
-moment of getting it wrong**:
-
-| | Your guess | What the engine computes |
-|---|---|---|
-| | Inverted, same size as the candle | **Inverted, reduced real image** |
-
-That moment has nothing to do with AI. Offline, no API key, running from a USB stick —
-it still works.
-
----
-
-## Five modules
-
-| Module | Points | Challenges | Instruments |
+| Domain / Module | Knowledge Points | Challenges | Key Instruments |
 |---|---|---|---|
-| Optics | 32 | 22 | Bench, laser, lenses, mirror, aperture, filter, refracting plane, pinhole, eye model |
-| Mechanics | 41 | 38 | Rigid bodies, springs, ramps, ropes, rods, dampers, force sources, dynamometer, rollers, drag |
-| Circuits | 42 | 33 | Source, resistor, capacitor, inductor, switch, lamp, meters, rheostat, AC source, current source |
-| Acoustics | 15 | 14 | Point source, directional source, measurement microphone |
-| Thermodynamics | 26 | 26 | Thermometer, constant-temperature source, conducting rod |
+| Optics | 36 | 22 | Optical bench, laser, converging/diverging lenses, mirror, aperture, filter, refracting plane, pinhole, eye model |
+| Mechanics | 49 | 38 | Rigid bodies, springs, ramps, ropes, rods, dampers, force sources, dynamometer, rollers, fluid drag, pulley |
+| Circuits & EM | 46 | 33 | DC/AC/current sources, resistor, capacitor, inductor, switch, lamp, voltmeter, ammeter, rheostat, bar magnet, E/B fields |
+| Acoustics | 18 | 14 | Point source, directional source, measurement microphone |
+| Thermodynamics | 31 | 26 | Thermometer, constant-temperature heat source, conducting rod, ideal gas piston |
+| Modern physics | 20 | 0 | Two-sided cards, formula lab, and quiz (no quantum solver yet) |
 
-53 instruments total. All physics runs locally — Cannon for rigid bodies, nodal analysis for
-circuits, paraxial thin lenses for optics, spherical-wave superposition for acoustics,
-Fourier conduction for heat.
+**55 instruments total.** All physics runs locally in the browser — Cannon for rigid bodies, nodal analysis + backward Euler for circuits, paraxial optics & Snell's law, spherical-wave superposition for acoustics, Fourier conduction & ideal gas law (`PV = nRT`) for thermodynamics.
 
-**135 of the 176 knowledge points have a hands-on experiment.** The other 41 (20 modern-physics
-points plus 21 that lack instruments) open an empty bench with a note saying exactly what the
-platform cannot build. We don't call a schematic "computable".
+**116 of the 133 challenges ship with runnable `.pqexp.json` experiments.** The remaining 17 thermodynamics topics (phase changes, statistical distributions, radiation) honestly state what the platform cannot simulate yet.
 
 ![Mechanics module](docs/screenshots/02-hub.png)
 
@@ -71,223 +41,101 @@ platform cannot build. We don't call a schematic "computable".
 
 ![Thermodynamics bench](docs/screenshots/05-lab-thermal.png)
 
-## What's in it today
+---
 
-### Coverage
+## One complete learning loop
 
-**176 knowledge points across six domains and four stages** (primary / junior / senior / university).
+1. **Knowledge map** — pick a module or browse **200 two-sided knowledge cards**
+2. **Challenge hub** — each module breaks down into focused single-question challenges
+3. **Predict first** — commit to a physical cognitive-conflict guess (locked once submitted, visible in the bench bar)
+4. **Experiment** — drag sliders, wire circuits, adjust apparatus, and silently capture multiple control-variable snapshots via **"Record snapshot"**
+5. **Satisfaction gate** — compare **real engine readouts vs. your locked prediction** side by side (highlighting hits and overturned guesses), rate 1–5 stars, and record your reasoning
+6. **Lock run** — parameters, real readings, star rating, and reasoning are saved; quizzes are suggested, never forced
+7. **Question bank** — pick topics freely and progress from easy → medium → hard with per-option explanations
+8. **Write reflection** — at least 10 characters written by the student (AI never ghostwrites reflections)
+9. **Report & grading** — dynamic multi-module `.md` report export, 4-dimension experiment grading, and zero-backend classroom aggregation
 
-| Domain | Points | With a hands-on challenge | Notes |
-|---|---|---|---|
-| Mechanics | 41 | **38** | From carts to viscous fluids |
-| Circuits | 42 | **33** | From circuit switches to self-inductance |
-| Optics | 32 | **22** | From pinhole imaging up to ABCD matrices |
-| Acoustics | 15 | 15 | Full coverage |
-| Thermodynamics | 26 | **26** | 9 real experiments + 17 boundary explanations |
-| Modern physics | 20 | 0 | No quantum solver yet — cards and quiz only |
+---
 
-**Every knowledge point declares its model fidelity honestly**: 79 computable /
-25 approximate / 72 conceptual-only. We never label a schematic as "computable".
+## Question bank, formula lab, grading & teacher tools
 
-### Learning flow
+- **Question bank**: **917 questions** (252 handwritten + 441 original physics questions + derived items; 292 easy / 336 medium / 289 hard) covering all **200 knowledge points**, with per-option explanations and deterministic option shuffling.
+- **Formula lab**: **105 entries** (86 live calculators + 19 guided diagrams) powered by a custom tokenizer + recursive-descent evaluator with `symlog` sliders (never calls `eval` on untrusted strings).
+- **Multi-lab experiment grading (116 challenges covered)**: 4 dimensions — Assembly 30% / Observation 30% / Variable Control 25% / Conclusion 15%. The first three are computed strictly locally across all 5 modules; AI only evaluates conclusion alignment against local engine tables and has no `score` field. Works without an API key (shows local dimensions).
+- **Unified AI assistance (BYOK)**: Inside the workbench (`view === 'lab'`), AI runs through Fieldlab's built-in assistant with access to all 55 instruments and real simulation readouts; outside the workbench, a Socratic concept & misconception tutor guides conceptual reasoning without inventing numbers or writing reflections.
+- **Zero-backend teacher classroom summary & share links**: Batch-import student `.json` exports directly in the browser to rank top misconceptions and per-challenge prediction error rates, and export a classroom debrief `.md`; share direct links via `?challenge=...&view=lab`.
+- **Full 5-module backup**: Export/import learner records across all 5 modules (including ratings and reasoning) with timestamp-based union merge.
 
-**Knowledge map → pick a module → challenge → guess (locked) → adjust → satisfaction
-gate → question bank → report**
+![Quiz](docs/screenshots/06-quiz.png)
 
-- ✅ **133 challenges** (optics 17 + mechanics 38 + circuits 33 + acoustics 14 + thermodynamics 26 + 5 handwritten)
-- ✅ **176 two-sided knowledge cards**. Each one carries:
-  - *Front* — one-line conclusion / formula / everyday analogy / why it works /
-    **deeper explanation** (2–3 paragraphs) / **don't confuse these** (common mix-ups) /
-    **where you see it in life** / **test yourself** (three self-check questions)
-  - *Back* — which instruments to use / how to arrange them / what to vary / what to
-    observe / model boundaries / the full AI prompt
-- ✅ **1,609 quiz questions** covering all 176 points, and **every question explains
-  each option individually** — not just which one is right, but why each wrong one is wrong
-- ✅ Students **choose which knowledge points to drill** instead of grinding from the top
-- ✅ Exploration log: every locked-in parameter set is recorded
-- ✅ Reports export to `.md`; **the reflection field must be written by the student — AI is
-  not allowed to write it**
-
-### The lab bench
-
-- ✅ **Full-screen workbench**: 47 instruments across 7 domains (mechanics / acoustics /
-  optics / electricity / magnetism / circuits / measurement), 24 AI tools
-- ✅ Three ways in: from a challenge (with goal + prediction), from the top bar (blank
-  bench), or from a knowledge card (AI builds it for you)
-- ✅ Clear the bench, snapshot the moment, collapse the header
-- ✅ 2D / 3D toggle, time scale 0.1×–4×, run / pause / step / reset
-- ✅ Right-side AI chat (every edit is undoable) + instrument inspector
-- ✅ Live readouts, signal plots, CSV export
-
-### Physics
-
-- ✅ Paraxial thin-lens model, `1/f = 1/u + 1/v` computed for real, locked by **12 assertions**
-- ✅ Manual focusing: when the screen isn't at the image plane you get a **blurred disc**,
-  not "no image"
-- ✅ Circle of confusion and relative illuminance after masking are both computed
-- ✅ The three principal rays are **real geometric constructions**, not illustrations
-- ✅ Circuits use nodal analysis; RC/RL transients, series/parallel, power all work
-- ✅ Acoustics is free-field spherical-wave superposition; two-source interference,
-  directivity and distance falloff all work
-- ✅ Rigid-body contact, friction and rotation run on Cannon
-- ✅ **41 physics assertions in total** (optics 12 / mechanics 8 / circuits 11 / acoustics 10)
-
-### Interface
-
-- ✅ Apple-flavoured design; light / dark / follow-system
-- ✅ Immersive full-screen bench with a collapsible header
-- ✅ Built-in tutorial: what this is / the five places / the nine-step flow / three ways
-  into the bench / do you need an API key / FAQ
-
-### AI (BYOK — bring your own key)
-
-- ✅ Students enter their own key in the browser. **Our servers never touch it.**
-- ✅ Two connection modes: direct from the browser, or via the local launcher (bypasses CORS)
-- ✅ The local launcher has **zero dependencies**; double-click on Node 18+
-- ✅ The AI can only issue parameter commands, and only after the student clicks —
-  **the AI has no privileges**
-- ✅ Six provider presets: DeepSeek / Qwen / Kimi / Zhipu / OpenAI / custom
-- ⬜ AI demo scripts and experiment grading
+![Report](docs/screenshots/07-report.png)
 
 ---
 
 ## Run it
 
-### Just want to use it (with AI features)
+### Online (zero install)
+
+Open https://wave-to-say-hi.github.io/PhysQuest/ — GitHub Pages automatically bundles the standalone offline workbench (`workbench.html`), so interactive experiments work directly in the browser.
+
+### Local full edition (with CORS-free LLM proxy & MCP)
 
 ```bash
-cd apps/web && npm install && npm run build   # build once
-cd ../launcher && node src/server.mjs         # start the launcher (zero deps)
+cd apps/web && npm install && npm run build
+cd ../launcher && node src/server.mjs
 ```
 
-Or double-click `apps/launcher/start.command` (macOS) / `start.bat` (Windows).
+Or double-click `start.command` (macOS) / `apps/launcher/start.bat` (Windows). The browser opens `http://127.0.0.1:8787`.
 
-The browser opens `http://127.0.0.1:8787`. See [`docs/LAUNCHER.md`](./docs/LAUNCHER.md).
-
-**Why a launcher?** Because of CORS: a web page generally can't call most LLM APIs
-directly. This launcher listens on `127.0.0.1` only. It runs on your machine — **it is not
-our server**.
-
-The launcher also reverse-proxies the lab workbench (port 4317), so **one address is all
-you need**:
+To also run the live workbench server and MCP endpoint (if stopped, the launcher automatically falls back to the standalone offline workbench):
 
 ```bash
-node scripts/run-platform.mjs   # start the lab workbench (separate terminal)
+node scripts/run-platform.mjs
 ```
 
-### Development
+See [`docs/LAUNCHER.md`](./docs/LAUNCHER.md) for details.
+
+### Development & validation
 
 ```bash
 cd apps/web
 npm install
 npm run dev        # → http://localhost:5180
-npm test           # 41 physics assertions
+npm test           # 335 frontend tests (including 42 physics engine assertions)
 ```
 
-### Validate content
-
 ```bash
-node shared/knowledge-data/schema/validate.mjs   # content integrity
-cd platform && npm test                          # 109 platform tests
-```
-
-### Regenerate content
-
-```bash
-node scripts/gen-knowledge-cards.mjs   # build 176 cards from the card text
-node scripts/gen-challenges.mjs        # build challenges and experiment files
+node shared/knowledge-data/schema/validate.mjs   # 200 points / 133 challenges / 46 misconceptions / 105 formula labs
+cd platform && node scripts/sync-physquest.mjs && node scripts/gen-test-assets.mjs && npm test   # 173 platform tests
 ```
 
 ---
 
 ## Architecture (four sentences)
 
-1. **Physics is computed by a local deterministic engine; the AI only explains.** Whatever
-   the slider says, the rays follow.
-2. **The lab is a pure parameter-driven renderer.** Hand it numbers, it draws a scene. No
-   internal state.
-3. **There is no server.** Learning records live in the browser, keys live in the browser.
-   Zero backend = zero student-data risk.
-4. **Content is data, not code.** 176 knowledge points, 176 cards and 1,416 questions all
-   live in JSON. Editing text never means editing code.
+1. **Physics is computed by local deterministic engines; AI only explains.**
+2. **The workbench is a parameter-driven renderer** backed by 55 local physical models.
+3. **Zero backend.** Learner records and API keys stay strictly in the browser.
+4. **Content is data, not code.** 200 knowledge points, 200 cards, 133 challenges, 105 formula labs, and 917 questions live in structured data files.
 
-```
-Web layer (React: controls / state / routing)
-    │  params
-    ▼
-Lab bench (Fieldlab: pure-JS solver + workbench UI)
-    │  import
-    ▲
-Physics engine (pure functions, 41 assertions)
-    ▲
-    │  reads
-Content layer (JSON under shared/knowledge-data/)
-```
+### Per-stage distribution
 
----
-
-## Per-stage interaction
-
-It's not a change of wording — it's a change of interaction depth:
-
-| Stage | Points | Interaction |
+| Stage | Points | Focus |
 |---|---|---|
-| Primary | 29 | Visible phenomena only, **no formula symbols appear** |
-| Junior | 59 | Optical bench + scale + manual focusing |
-| Senior | 54 | Formula panel + curves + ray-construction grid |
-| University | 34 | Model boundaries, approximation conditions, matrix methods |
+| Primary | 29 | Visible phenomena, no formula symbols |
+| Junior | 62 | Bench scales, focusing, core mechanics/circuits/sound/heat |
+| Senior | 72 | Quantitative laws, curves, transients, waves |
+| University | 37 | Model boundaries, approximations, matrix & thermodynamic limits |
 
 ---
 
-## Docs
+## Contributors
 
-| File | Contents |
-|---|---|
-| [`PLAN.md`](./PLAN.md) | Full plan: architecture, knowledge system, roadmap, acceptance criteria |
-| [`docs/STUDENT-FLOW.md`](./docs/STUDENT-FLOW.md) | **The nine steps from opening the page to exporting a report** |
-| [`docs/LAUNCHER.md`](./docs/LAUNCHER.md) | The local launcher: why it exists, how to use it, two ways to set a key |
-| [`docs/BRIEF-FOR-B.md`](./docs/BRIEF-FOR-B.md) | Spec sheet for the lab lead |
-| [`docs/HANDOFF-FOR-C.md`](./docs/HANDOFF-FOR-C.md) | Fill-in-the-blank guide for the content lead |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contribution guide: who owns which files, how to submit, five hard rules |
-
----
-
-## Roadmap
-
-| | Content | Status |
-|---|---|---|
-| M1 | Physics engine + dual-pane bench | ✅ |
-| M2 | Complete learning loop (hub → cards → predict → experiment → quiz → report) | ✅ |
-| M2.5 | Fieldlab merged in + 166 knowledge cards | ✅ |
-| M2.6 | Selectable quiz topics + 1,416 questions with per-option explanations + thicker cards + acoustics as its own domain | ✅ |
-| M2.7 | Optics expanded into a full domain (all 32 points have challenges) + all 176 card backs filled in | ✅ |
-| M3 | AI: tutor / launcher ✅ / demo scripts ⬜ / experiment grading ⬜ | 🚧 |
-| M3.5 | Formula lab for the 97 "approximate / conceptual-only" points | ⬜ |
-| M3.6 | Thermodynamics and modern physics (46 points): honestly explain why they are read-only | ⬜ |
-| M4 | Open-source release + offline single-file build | 🚧 |
-| M5 | More instruments (reflective surfaces, pinholes, an eye model…) | ⬜ |
-
----
-
-## One hard rule
-
-**We will never write a single line of server-side code that can receive a student's API key.**
-
-- Keys live only in the student's own browser
-- The local launcher listens on `127.0.0.1` only; no logging, no persistence
-- Any "official proxy endpoint" in the code counts as a bug
-
----
-
-## Who built this
-
-| | GitHub | What they did | Share |
+| | GitHub | Contributions | Share |
 |---|---|---|---|
-| **A** | [@NikiTheBear](https://github.com/NikiTheBear) | Web app (5 pages / 23 components / 29,554 lines), physics engine, **all 176 knowledge cards**, **1,609 quiz questions**, **176 AI prompts**, local launcher, CI & deployment, bilingual docs | 40% |
-| **B** | [@FCZ19](https://github.com/FCZ19) | Fieldlab platform (17,502 lines): physics solvers, **47 instruments**, **25 MCP tools**, full-screen workbench, 133 tests | 34% |
-| **C** | [@yoyosiqidai-cpu](https://github.com/yoyosiqidai-cpu) | **97 formula-lab definitions**, **46 misconceptions**, **190 handwritten questions**, 30+ handwritten experiments, UI polish, 4 teacher handbook chapters | 26% |
-
-> A later added 6 more instruments (3 thermodynamics + 3 optics), so the total is 53.
+| **A** | [@NikiTheBear](https://github.com/NikiTheBear) | Web app, physics engines, knowledge cards, quiz & generation pipelines, AI prompts & grading, local launcher, CI/CD, bilingual docs | 40% |
+| **B** | [@FCZ19](https://github.com/FCZ19) | Fieldlab platform: physics solvers, instrument catalog, MCP tools, full-screen workbench, platform tests | 34% |
+| **C** | [@yoyosiqidai-cpu](https://github.com/yoyosiqidai-cpu) | Formula lab definitions, 46 misconceptions, handwritten questions, 30+ handwritten experiments, UI polish, 4 teacher handbook chapters | 26% |
 
 ### One file, one owner
 
@@ -306,16 +154,16 @@ It's not a change of wording — it's a change of interaction depth:
 |---|---|---|
 | M1 | Physics engine + dual-pane bench | ✅ |
 | M2 | Complete learning loop | ✅ |
-| M2.5 | Fieldlab merged in + 166 knowledge cards | ✅ |
+| M2.5 | Fieldlab merged + knowledge cards | ✅ |
 | M2.6 | Selectable quiz topics + per-option explanations | ✅ |
 | M2.7 | Optics expanded into a full domain | ✅ |
-| M3.1 | Formula lab (97 entries) | ✅ |
-| M3.2 | AI experiment grading (local 3 dimensions + AI comment) | ✅ |
-| M3.3 | Learner record export / import | ✅ |
-| M3.4 | Thermodynamics as the fifth module | ✅ |
-| M3.5 | Demo script player | ✅ |
+| M3.1 | Formula lab (105 entries) | ✅ |
+| M3.2 | Multi-lab experiment grading (116 challenges) | ✅ |
+| M3.3 | Full 5-module export/import & teacher classroom summary | ✅ |
+| M3.4 | Thermodynamics module + 200 points / 55 instruments | ✅ |
 | M4 | Quantum schematic instruments for the 20 modern-physics points | ⬜ |
-| M5 | Offline single-file build | ⬜ |
+| M5 | Offline single-file portable edition | ⬜ |
+| M6 | Textbook-aligned curriculum restructuring | 🚧 |
 
 ---
 
@@ -323,8 +171,7 @@ It's not a change of wording — it's a change of interaction depth:
 
 **We will never write a single line of server-side code that can receive a student's API key.**
 
-Keys live only in the student's own browser. The local launcher listens on `127.0.0.1` only —
-no logging, no persistence. Any "official proxy endpoint" in the code counts as a bug.
+Keys live only in the student's browser. The local launcher listens on `127.0.0.1` only — no logging, no persistence.
 
 ---
 
@@ -332,9 +179,10 @@ no logging, no persistence. Any "official proxy endpoint" in the code counts as 
 
 | File | Contents |
 |---|---|
+| [`CHANGELOG.md`](./CHANGELOG.md) | Release changelog (including v0.3.0) |
 | [`docs/STUDENT-FLOW.md`](./docs/STUDENT-FLOW.md) | The nine steps from opening the page to exporting a report |
-| [`docs/LAUNCHER.md`](./docs/LAUNCHER.md) | The local launcher: why it exists, how to use it |
-| [`docs/DELIVERY-TEST.md`](./docs/DELIVERY-TEST.md) | Delivery test checklist: 10 scenarios |
+| [`docs/LAUNCHER.md`](./docs/LAUNCHER.md) | The local launcher: why it exists and how to use it |
+| [`docs/DELIVERY-TEST.md`](./docs/DELIVERY-TEST.md) | Delivery test checklist (10 scenarios) |
 | [`docs/handbook/`](./docs/handbook/) | Teacher handbook (4 chapters) |
 | [`platform/experiments/FORMAT.md`](./platform/experiments/FORMAT.md) | Experiment file format (`.pqexp.json`) |
 
