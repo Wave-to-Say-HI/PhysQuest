@@ -296,6 +296,14 @@ export default function ImmersiveLab({
           )}
           <button
             className="ib-btn"
+            disabled={!ready}
+            onClick={() => send('open-ai')}
+            title="打开工作台内置 AI 助教（能读取当前全部器具和真实引擎读数）"
+          >
+            ✦ AI 助教
+          </button>
+          <button
+            className="ib-btn"
             disabled={!ready || capturing}
             onClick={capture}
             title="安静记下这一组参数与读数，方便多组对照实验（不会打断你继续调）"

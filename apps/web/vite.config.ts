@@ -9,7 +9,35 @@ export default defineConfig({
   plugins: [react()],
   // Fieldlab 构建时会把 dist/physquest-assets 的内容内联进 worker，
   // 所以目录名必须是这个。改这里要同步改 platform/scripts/build.mjs。
-  build: { assetsDir: 'physquest-assets' },
+  build: {
+    assetsDir: 'physquest-assets',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react')) return 'vendor-react';
+          if (id.includes('shared/knowledge-data/ai-questions.json') || id.includes('src/data/question-bank')) {
+            return 'data-quiz';
+          }
+          if (id.includes('shared/knowledge-data/knowledge-cards.json')) {
+            return 'data-cards';
+          }
+          if (
+            id.includes('shared/knowledge-data/knowledge-prompts.json') ||
+            id.includes('shared/knowledge-data/formula-lab.json')
+          ) {
+            return 'data-prompts-lab';
+          }
+          if (
+            id.includes('shared/knowledge-data/grading/') ||
+            id.includes('src/core/grading/') ||
+            id.includes('src/components/report/')
+          ) {
+            return 'feature-report';
+          }
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@knowledge': fileURLToPath(new URL('../../shared/knowledge-data', import.meta.url)),

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   Challenge,
   LearnerState,
-  LensMetrics,
   LensParams,
   LockedRun,
 } from './core/contracts';
@@ -20,10 +19,6 @@ import {
 import { applyTheme, loadTheme, saveTheme, useTheme, type Theme } from './core/theme';
 import { solve } from './labs/optics-lens/engine';
 import Hub from './components/hub/Hub';
-import KnowledgeMap from './components/knowledge-map/KnowledgeMap';
-import ControlPanel from './components/lab-workspace/ControlPanel';
-import CurveChart from './components/lab-workspace/CurveChart';
-import ObservationPanel from './components/lab-workspace/ObservationPanel';
 import SatisfactionGate, { type SatisfactionConfirm } from './components/lab-workspace/SatisfactionGate';
 import {
   buildLockedRunFromSnapshot,
@@ -33,31 +28,39 @@ import {
   latestSnapshotForChallenge,
 } from './core/run-snapshot';
 import PredictionPanel from './components/prediction/PredictionPanel';
-import ReportView, { LearnerBackupPanel } from './components/report/ReportView';
-import { TeacherSummaryPanel } from './components/report/TeacherSummaryPanel';
-import AITutor from './components/ai-tutor/AITutor';
-import AISettings from './components/ai-tutor/AISettings';
-import HelpGuide from './components/common/HelpGuide';
-import QuizBank from './components/quiz-bank/QuizBank';
-import QuizPicker from './components/quiz-bank/QuizPicker';
-import MechanicsLab from './labs/mechanics/MechanicsLab';
-import CircuitsLab from './labs/circuits/CircuitsLab';
-import AcousticsLab from './labs/acoustics/AcousticsLab';
-import { DEFAULT_MECHANICS, solveMechanics, type MechanicsParams } from './labs/mechanics/engine';
-import { DEFAULT_CIRCUIT, solveCircuit, type CircuitParams } from './labs/circuits/engine';
-import { DEFAULT_SOUND, type SoundParams } from './labs/acoustics/engine';
-import { LabWorkHead, LabGateFooter } from './components/lab-workspace/LabChrome';
-import ImmersiveLab, {
-  type CaptureSnapshot,
-} from './components/free-build/ImmersiveLab';
+import type { CaptureSnapshot } from './components/free-build/ImmersiveLab';
 import type { KnowledgePrompt } from './data/knowledge-prompts';
 import PromptDialog from './components/knowledge-prompts/PromptDialog';
 import { loadAIConfig, type AIConfig } from './ai/client';
-import type { AIAction } from './ai/prompts';
-import { AUTO_CHALLENGES, CHALLENGES, KNOWLEDGE, hasExperiment } from './data/content';
-import { LABS, labById, type LabId } from './labs/registry';
+import type { TutorContext } from './ai/prompts';
+import {
+  ALL_CARDS,
+  AUTO_CHALLENGES,
+  CHALLENGES,
+  KNOWLEDGE,
+  MISCONCEPTIONS,
+  hasExperiment,
+} from './data/content';
+import { labById, type LabId } from './labs/registry';
 import { EmptyPickLab, EmptyReport } from './components/common/EmptyStates';
 import ResetPanel from './components/common/ResetPanel';
+
+const KnowledgeMap = lazy(() => import('./components/knowledge-map/KnowledgeMap'));
+const ImmersiveLab = lazy(() => import('./components/free-build/ImmersiveLab'));
+const QuizPicker = lazy(() => import('./components/quiz-bank/QuizPicker'));
+const QuizBank = lazy(() => import('./components/quiz-bank/QuizBank'));
+const ReportView = lazy(() => import('./components/report/ReportView'));
+const LearnerBackupPanel = lazy(() =>
+  import('./components/report/ReportView').then((m) => ({ default: m.LearnerBackupPanel })),
+);
+const TeacherSummaryPanel = lazy(() =>
+  import('./components/report/TeacherSummaryPanel').then((m) => ({
+    default: m.TeacherSummaryPanel,
+  })),
+);
+const AITutor = lazy(() => import('./components/ai-tutor/AITutor'));
+const AISettings = lazy(() => import('./components/ai-tutor/AISettings'));
+const HelpGuide = lazy(() => import('./components/common/HelpGuide'));
 
 type View = 'map' | 'hub' | 'lab' | 'quiz-bank' | 'report';
 type Phase = 'predict' | 'explore' | 'gate' | 'quiz' | 'quizResult' | 'done';
@@ -159,13 +162,10 @@ export default function App() {
     INITIAL_CHALLENGE && !learner.predictions[INITIAL_CHALLENGE.id] ? 'predict' : 'explore',
   );
   const [params, setParams] = useState<LensParams>(DEFAULT_LENS_PARAMS);
-  const [activeSlider, setActiveSlider] = useState<keyof LensParams | null>(null);
-  const [showRays, setShowRays] = useState(true);
-  const [showVirtual, setShowVirtual] = useState(true);
   const [prediction, setPrediction] = useState<number | null>(() =>
     INITIAL_CHALLENGE ? (learner.predictions[INITIAL_CHALLENGE.id]?.chosenIndex ?? null) : null,
   );
-  const [locked, setLocked] = useState<LockedRun | null>(null);
+  const [, setLocked] = useState<LockedRun | null>(null);
   /** 锁定后给一条非阻断提示：建议去题库，但不强制 */
   const [lockedNotice, setLockedNotice] = useState(false);
 
@@ -179,10 +179,6 @@ export default function App() {
   });
   const [aiConfig, setAiConfig] = useState<AIConfig>(() => loadAIConfig());
   const [showReset, setShowReset] = useState(false);
-  /* 三套新实验台的状态 */
-  const [mechParams, setMechParams] = useState<MechanicsParams>(DEFAULT_MECHANICS);
-  const [circParams, setCircParams] = useState<CircuitParams>(DEFAULT_CIRCUIT);
-  const [soundParams, setSoundParams] = useState<SoundParams>(DEFAULT_SOUND);
   /** 全站唯一的 AI 设置入口（顶栏齿轮打开） */
   const [showAISettings, setShowAISettings] = useState(false);
   // ?help=1 可以直接打开教程页（方便分享链接）
@@ -236,9 +232,48 @@ export default function App() {
   });
 
   const metrics = useMemo(() => solve(params), [params]);
-  /** 当前模块（可能为 null） */
-  const currentLab = lab;
   const weak = useMemo(() => weakMisconceptions(learner), [learner]);
+
+  // 进入实验台时自动收起外层概念助教，统一使用 Fieldlab 工作台内置 AI（双 AI 收口方案 A）
+  useEffect(() => {
+    if (view === 'lab') setAiOpen(false);
+  }, [view]);
+
+  const tutorContext = useMemo<TutorContext>(() => {
+    const primaryCard = challenge
+      ? ALL_CARDS.find((k) => challenge.knowledgeIds.includes(k.id))
+      : undefined;
+    const weakBeliefs = weak
+      .map((id) => MISCONCEPTIONS.find((m) => m.id === id)?.belief)
+      .filter((b): b is string => Boolean(b));
+    const recentRuns = learner.runs
+      .slice(-3)
+      .reverse()
+      .map((r) => {
+        const ch =
+          CHALLENGES.find((c) => c.id === r.challengeId) ??
+          AUTO_CHALLENGES.find((c) => c.id === r.challengeId);
+        return {
+          title: ch?.title ?? r.challengeId,
+          summary: r.summary ?? r.metrics?.description ?? '已锁定参数',
+        };
+      });
+    const wrongQuizTopics = (quizCompleted?.wrongIds ?? [])
+      .map((id) => ALL_CARDS.find((c) => c.id === id)?.title ?? id)
+      .slice(0, 5);
+
+    return {
+      view,
+      moduleTitle: lab?.title,
+      challengeTitle: challenge?.title,
+      challengeBrief: challenge?.brief,
+      knowledgeTitle: primaryCard?.title,
+      knowledgeOneLine: primaryCard?.oneLine,
+      weakMisconceptions: weakBeliefs,
+      recentRuns,
+      wrongQuizTopics,
+    };
+  }, [view, lab, challenge, weak, learner.runs, quizCompleted]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -350,21 +385,6 @@ export default function App() {
     [learner, labId],
   );
 
-  /** 从快照里读出凸透镜光具座的放大率（Fieldlab 的通道名是 `<id>:m`，label 含「放大率」） */
-  const readMetric = (snap: CaptureSnapshot, metric: string): number | null => {
-    const ch = snap.readings?.channels ?? {};
-    for (const [key, val] of Object.entries(ch)) {
-      if (!val || typeof val.value !== 'number' || val.valid === false) continue;
-      if (key.endsWith(':' + metric)) return val.value;
-    }
-    return null;
-  };
-
-  const readMagnification = (snap: CaptureSnapshot): number | null => {
-    const m = readMetric(snap, 'm');
-    return m === null ? null : Math.abs(m);
-  };
-
   const currentSnap = useMemo(
     () => (challenge ? latestSnapshotForChallenge(freeRuns, challenge.id) : null),
     [challenge, freeRuns],
@@ -409,18 +429,6 @@ export default function App() {
   );
 
   const clearBuildRequest = useCallback(() => setBuildRequest(null), []);
-
-  const patchParams = useCallback((patch: Partial<LensParams>) => {
-    setParams((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const applyAIAction = useCallback(
-    (a: AIAction) => {
-      if (a.type === 'mask') patchParams({ maskTop: a.value });
-      else patchParams({ [a.type]: a.value } as Partial<LensParams>);
-    },
-    [patchParams],
-  );
 
   /**
    * 导入学习记录之后：换上合并后的记录，并把当前挑战的反思草稿对齐。
@@ -479,8 +487,8 @@ export default function App() {
   return (
     <>
       <div
-        className={`app ${aiOpen ? 'with-dock' : ''}`}
-        style={aiOpen ? ({ '--ai-w': `${aiWidth}px` } as React.CSSProperties) : undefined}
+        className={`app ${aiOpen && view !== 'lab' ? 'with-dock' : ''}`}
+        style={aiOpen && view !== 'lab' ? ({ '--ai-w': `${aiWidth}px` } as React.CSSProperties) : undefined}
       >
         <div className="topbar">
           <div className="topbar-inner">
@@ -615,11 +623,13 @@ export default function App() {
                 </button>
               </div>
             )}
-            <KnowledgeMap
-              onOpenModule={openModule}
-              onOpenKnowledge={openKnowledge}
-              onBuild={handleBuildKnowledge}
-            />
+            <Suspense fallback={<div className="empty">正在加载知识地图…</div>}>
+              <KnowledgeMap
+                onOpenModule={openModule}
+                onOpenKnowledge={openKnowledge}
+                onBuild={handleBuildKnowledge}
+              />
+            </Suspense>
           </>
         )}
 
@@ -664,75 +674,81 @@ export default function App() {
         {/* ===== 实验台：一个统一的全屏工作台 ===== */}
         {/* 有挑战 → 自动载入这个挑战的器具；没挑战 → 从空白开始自己搭 */}
         {view === 'lab' && (
-          <ImmersiveLab
-            key={challenge?.id ?? 'blank'}
-            staticMode={import.meta.env.VITE_STATIC_WORKBENCH === '1'}
-            challengeTitle={challenge?.title ?? '自由实验台'}
-            challengeBrief={
-              noExperiment && challenge
-                ? challenge.brief
-                : (challenge?.brief ?? '不挂挑战，从空白开始自己搭；也可以让 AI 帮你搭')
-            }
-            /* 没有实验文件的关（热学那 17 条做不出来的）：不传 loadExperiment，
-               让工作台开一个空场景，而不是去请求一个不存在的文件报错 */
-            loadExperiment={noExperiment ? undefined : challenge?.id}
-            phaseLabel={
-              challenge ? (prediction === null ? '还没预测' : '探索中') : undefined
-            }
-            predictionText={lockedPredictionText}
-            captureCount={currentCaptureCount}
-            primaryAction={
-              challenge
-                ? prediction === null
-                  ? { label: '先猜一下', onClick: () => setPhase('predict') }
-                  : { label: '我满意了', onClick: () => setPhase('gate') }
-                : null
-            }
-            onSatisfied={
-              challenge && prediction !== null
-                ? () => {
-                    setPhase('gate');
-                  }
-                : undefined
-            }
-            buildRequest={buildRequest}
-            onBuildConsumed={clearBuildRequest}
-            onExit={() => {
-              setPhase('explore');
-              setView(challenge ? 'hub' : 'map');
-            }}
-            onCapture={handleCapture}
-            onMessage={setToast}
-            aiConfig={aiConfig}
-          />
+          <Suspense fallback={<div className="empty">正在准备全屏物理实验台…</div>}>
+            <ImmersiveLab
+              key={challenge?.id ?? 'blank'}
+              staticMode={import.meta.env.VITE_STATIC_WORKBENCH === '1'}
+              challengeTitle={challenge?.title ?? '自由实验台'}
+              challengeBrief={
+                noExperiment && challenge
+                  ? challenge.brief
+                  : (challenge?.brief ?? '不挂挑战，从空白开始自己搭；也可以让 AI 帮你搭')
+              }
+              /* 没有实验文件的关（热学那 17 条做不出来的）：不传 loadExperiment，
+                 让工作台开一个空场景，而不是去请求一个不存在的文件报错 */
+              loadExperiment={noExperiment ? undefined : challenge?.id}
+              phaseLabel={
+                challenge ? (prediction === null ? '还没预测' : '探索中') : undefined
+              }
+              predictionText={lockedPredictionText}
+              captureCount={currentCaptureCount}
+              primaryAction={
+                challenge
+                  ? prediction === null
+                    ? { label: '先猜一下', onClick: () => setPhase('predict') }
+                    : { label: '我满意了', onClick: () => setPhase('gate') }
+                  : null
+              }
+              onSatisfied={
+                challenge && prediction !== null
+                  ? () => {
+                      setPhase('gate');
+                    }
+                  : undefined
+              }
+              buildRequest={buildRequest}
+              onBuildConsumed={clearBuildRequest}
+              onExit={() => {
+                setPhase('explore');
+                setView(challenge ? 'hub' : 'map');
+              }}
+              onCapture={handleCapture}
+              onMessage={setToast}
+              aiConfig={aiConfig}
+            />
+          </Suspense>
         )}
 
         {view === 'quiz-bank' && quizStage === 'pick' && (
-          <QuizPicker
-            focusKnowledgeIds={challenge?.knowledgeIds}
-            previous={quizCompleted}
-            onBack={() => setView('map')}
-            onStart={(ids) => {
-              setQuizPicked(ids);
-              setQuizStage('doing');
-            }}
-            onDone={(r) => {
-              setQuizCompleted(r);
-              setView('report');
-            }}
-          />
+          <Suspense fallback={<div className="empty">正在加载题库…</div>}>
+            <QuizPicker
+              focusKnowledgeIds={challenge?.knowledgeIds}
+              previous={quizCompleted}
+              onBack={() => setView('map')}
+              onStart={(ids) => {
+                setQuizPicked(ids);
+                setQuizStage('doing');
+              }}
+              onDone={(r) => {
+                setQuizCompleted(r);
+                setView('report');
+              }}
+            />
+          </Suspense>
         )}
 
         {view === 'quiz-bank' && quizStage === 'doing' && (
-          <QuizBank
-            knowledgeIds={quizPicked}
-            onBack={() => setQuizStage('pick')}
-            onDone={(r) => {
-              setQuizCompleted(r);
-              setQuizStage('pick');
-              setView('report');
-            }}
-          />
+          <Suspense fallback={<div className="empty">正在准备题目…</div>}>
+            <QuizBank
+              knowledgeIds={quizPicked}
+              onBack={() => setQuizStage('pick')}
+              onDone={(r) => {
+                setQuizCompleted(r);
+                setQuizStage('pick');
+                setView('report');
+              }}
+            />
+          </Suspense>
         )}
 
         {view === 'report' && learner.runs.length === 0 && (
@@ -743,14 +759,16 @@ export default function App() {
               <p>报告是根据你的探索记录生成的。先去做一次实验。</p>
             </div>
             <EmptyReport onGoMap={() => setView('map')} />
-            <div style={{ marginTop: 18, display: 'grid', gap: 16 }}>
-              <LearnerBackupPanel
-                learner={learner}
-                onImported={handleImported}
-                onToast={setToast}
-              />
-              <TeacherSummaryPanel onToast={setToast} />
-            </div>
+            <Suspense fallback={<div className="empty">正在加载报告工具…</div>}>
+              <div style={{ marginTop: 18, display: 'grid', gap: 16 }}>
+                <LearnerBackupPanel
+                  learner={learner}
+                  onImported={handleImported}
+                  onToast={setToast}
+                />
+                <TeacherSummaryPanel onToast={setToast} />
+              </div>
+            </Suspense>
           </>
         )}
 
@@ -762,23 +780,25 @@ export default function App() {
               <p>先写一句你自己的话，再生成报告。</p>
             </div>
             <div className="split" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <ReportView
-                learner={learner}
-                reflectionText={reflection}
-                challengeTitle={challenge?.title ?? '（未选择挑战）'}
-                quizDone={quizCompleted !== null}
-                quizResult={quizCompleted}
-                onGoQuiz={() => {
-                  setQuizStage('pick');
-                  setView('quiz-bank');
-                }}
-                onReflection={(t) => {
-                  setReflectionDraft(t);
-                  if (challenge) setLearner((s) => persistReflection(s, challenge.id, t));
-                }}
-                onImported={handleImported}
-                onToast={setToast}
-              />
+              <Suspense fallback={<div className="empty">正在加载学习报告…</div>}>
+                <ReportView
+                  learner={learner}
+                  reflectionText={reflection}
+                  challengeTitle={challenge?.title ?? '（未选择挑战）'}
+                  quizDone={quizCompleted !== null}
+                  quizResult={quizCompleted}
+                  onGoQuiz={() => {
+                    setQuizStage('pick');
+                    setView('quiz-bank');
+                  }}
+                  onReflection={(t) => {
+                    setReflectionDraft(t);
+                    if (challenge) setLearner((s) => persistReflection(s, challenge.id, t));
+                  }}
+                  onImported={handleImported}
+                  onToast={setToast}
+                />
+              </Suspense>
               <div className="panel">
                 <h4>探索记录</h4>
                 {learner.runs.length === 0 ? (
@@ -902,17 +922,23 @@ export default function App() {
         </div>
       )}
 
-      {showHelp && <HelpGuide onClose={() => setShowHelp(false)} />}
+      {showHelp && (
+        <Suspense fallback={null}>
+          <HelpGuide onClose={() => setShowHelp(false)} />
+        </Suspense>
+      )}
 
       {showAISettings && (
-        <AISettings
-          config={aiConfig}
-          onSave={(c) => {
-            setAiConfig(c);
-            setShowAISettings(false);
-          }}
-          onClose={() => setShowAISettings(false)}
-        />
+        <Suspense fallback={null}>
+          <AISettings
+            config={aiConfig}
+            onSave={(c) => {
+              setAiConfig(c);
+              setShowAISettings(false);
+            }}
+            onClose={() => setShowAISettings(false)}
+          />
+        </Suspense>
       )}
 
       {showReset && (
@@ -952,9 +978,6 @@ export default function App() {
             setPhase('explore');
             setView('map');
             setAiConfig(loadAIConfig());
-            setMechParams(DEFAULT_MECHANICS);
-            setCircParams(DEFAULT_CIRCUIT);
-            setSoundParams(DEFAULT_SOUND);
             setParams(DEFAULT_LENS_PARAMS);
             clearWorkbench();
             setToast('已全部清空（含实验台）');
@@ -963,24 +986,24 @@ export default function App() {
         />
       )}
 
-      <AITutor
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        params={params}
-        metrics={metrics}
-        knowledgeTitle={
-          challenge
-            ? KNOWLEDGE.find((k) => challenge.knowledgeIds.includes(k.id))?.title
-            : undefined
-        }
-        onApplyAction={applyAIAction}
-        onConfigChange={setAiConfig}
-        onWidthChange={setAiWidth}
-        config={aiConfig}
-      />
+      {view !== 'lab' && aiOpen && (
+        <Suspense fallback={null}>
+          <AITutor
+            open={aiOpen}
+            onClose={() => setAiOpen(false)}
+            context={tutorContext}
+            onWidthChange={setAiWidth}
+            config={aiConfig}
+          />
+        </Suspense>
+      )}
 
-      {!aiOpen && (
-        <button className="ai-fab" onClick={() => setAiOpen(true)} title="打开 AI 助教">
+      {view !== 'lab' && !aiOpen && (
+        <button
+          className="ai-fab"
+          onClick={() => setAiOpen(true)}
+          title="打开概念与错题助教（苏格拉底引导）"
+        >
           ✦
         </button>
       )}

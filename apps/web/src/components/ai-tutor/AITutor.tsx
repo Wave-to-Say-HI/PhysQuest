@@ -1,26 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { LensMetrics, LensParams } from '../../core/contracts';
-import { chat, isConfigured, loadAIConfig, type AIConfig, type ChatMessage } from '../../ai/client';
+import { chat, isConfigured, type AIConfig, type ChatMessage } from '../../ai/client';
 import {
-  parseAction,
+  localConceptAnswer,
   parseQuiz,
   systemPrompt,
-  TASK_EXPLAIN,
-  TASK_NEXT_STEP,
-  TASK_OBSERVE,
+  TASK_CONTROL_VAR,
+  TASK_EXPLAIN_CONCEPT,
+  TASK_MISCONCEPTION,
   TASK_QUIZ,
-  type AIAction,
+  type TutorContext,
 } from '../../ai/prompts';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  params: LensParams;
-  metrics: LensMetrics;
-  knowledgeTitle?: string;
-  onApplyAction: (a: AIAction) => void;
-  onConfigChange: (c: AIConfig) => void;
+  context: TutorContext;
   onWidthChange?: (w: number) => void;
   /** 由 App 统一持有，顶栏齿轮改成什么样这里就是什么样 */
   config: AIConfig;
@@ -31,7 +26,6 @@ interface Msg {
   role: 'user' | 'assistant';
   text: string;
   error?: boolean;
-  action?: AIAction | null;
   quiz?: ReturnType<typeof parseQuiz>;
 }
 
@@ -39,43 +33,33 @@ const WIDTH_KEY = 'physquest.ai.width.v1';
 const MIN_W = 340;
 const MAX_W = 760;
 
-/** 本地兜底回答：没配 Key 也能用 */
-function localAnswer(params: LensParams, metrics: LensMetrics): string {
-  const { u, f } = params;
-  if (metrics.isParallel) {
-    return `现在物距正好等于焦距（u = f = ${f} cm）。所有出射光线互相平行，交点跑到无穷远处去了，所以光屏上什么都没有。这不是"像特别大"，是根本没有像。`;
-  }
-  if (u < f) {
-    const m = Math.abs(metrics.m);
-    return `现在物体在焦点以内（u = ${u} cm < f = ${f} cm），成的是正立、放大的虚像，放大约 ${m.toFixed(
-      1,
-    )} 倍。虚像不能被光屏承接——因为折射后的光线还是发散的，只有反向延长才交于一点。把眼睛凑到透镜右边就能看见，这就是放大镜。`;
-  }
-  return `现在 u = ${u} cm，f = ${f} cm，像是${metrics.description}。光屏在 ${params.screenX} cm 处${
-    metrics.screenHasImage ? '，正好对上了' : '，离像的位置还差一点'
-  }。记住这条：成实像的时候，物近、像远、像变大——你可以把蜡烛往透镜挪一点试试。`;
-}
+const VIEW_BADGE: Record<TutorContext['view'], string> = {
+  map: '知识地图',
+  hub: '挑战导览',
+  'quiz-bank': '题库',
+  report: '学习报告',
+  lab: '实验台',
+};
 
 export default function AITutor({
   open,
   onClose,
-  params,
-  metrics,
-  knowledgeTitle,
-  onApplyAction,
-  onConfigChange,
+  context,
   onWidthChange,
   config: configProp,
 }: Props) {
-  // 配置由 App 统一持有（顶栏齿轮是唯一入口），这里只读
   const [config, setConfig] = useState<AIConfig>(configProp);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [width, setWidth] = useState<number>(() => {
-    const v = Number(localStorage.getItem(WIDTH_KEY));
-    return Number.isFinite(v) && v >= MIN_W && v <= MAX_W ? v : 420;
+    try {
+      const v = Number(localStorage.getItem(WIDTH_KEY));
+      return Number.isFinite(v) && v >= MIN_W && v <= MAX_W ? v : 420;
+    } catch {
+      return 420;
+    }
   });
 
   const chatRef = useRef<HTMLDivElement>(null);
@@ -144,13 +128,13 @@ export default function AITutor({
       setInput('');
 
       if (!ready) {
-        push({ role: 'assistant', text: localAnswer(params, metrics) });
+        push({ role: 'assistant', text: localConceptAnswer(context) });
         return;
       }
 
       setBusy(true);
       const history: ChatMessage[] = [
-        { role: 'system', content: systemPrompt(params, metrics, knowledgeTitle) },
+        { role: 'system', content: systemPrompt(context) },
         ...msgs
           .filter((m) => !m.error)
           .slice(-6)
@@ -169,62 +153,57 @@ export default function AITutor({
         return;
       }
       const quiz = parseQuiz(res.text);
-      const { clean, action } = parseAction(res.text);
-      push({ role: 'assistant', text: clean || '（没收到有效回复）', action, quiz });
+      const clean = res.text.replace(/\[\[QUIZ:[^\]]+\]\]/g, '').trim();
+      push({ role: 'assistant', text: clean || (quiz ? '来试试这道概念辨析题：' : '（没收到有效回复）'), quiz });
     },
-    [busy, config, knowledgeTitle, metrics, msgs, params, push, ready],
+    [busy, config, context, msgs, push, ready],
   );
 
   const presets = useMemo(
     () => [
-      { label: '讲讲现在这组参数', task: TASK_EXPLAIN },
-      { label: '我漏掉了什么', task: TASK_OBSERVE },
-      { label: '下一步试什么', task: TASK_NEXT_STEP },
-      { label: '考我一题', task: TASK_QUIZ },
+      { label: '讲透当前概念', task: TASK_EXPLAIN_CONCEPT },
+      { label: '拆解我踩过的误区', task: TASK_MISCONCEPTION },
+      { label: '怎么设计对照实验', task: TASK_CONTROL_VAR },
+      { label: '考我一道概念题', task: TASK_QUIZ },
     ],
     [],
   );
+
+  const ctxSummary = [
+    `当前：${VIEW_BADGE[context.view]}`,
+    context.moduleTitle,
+    context.challengeTitle ?? context.knowledgeTitle,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   /* ---------- 共用的聊天主体 ---------- */
   const chatBody = (variant: 'dock' | 'full') => (
     <>
       <div className="ai-ctx">
-        u = {params.u.toFixed(1)} · f = {params.f.toFixed(1)} · v ={' '}
-        {Number.isFinite(metrics.v) ? Math.abs(metrics.v).toFixed(1) : '∞'} ·{' '}
-        <span className={metrics.screenHasImage ? 'ctx-good' : 'ctx-warn'}>
-          {metrics.screenHasImage ? '光屏清晰' : '光屏未对焦'}
-        </span>
+        <span>{ctxSummary}</span>
+        {(context.weakMisconceptions?.length ?? 0) > 0 && (
+          <span className="ctx-warn">
+            {' '}· 近期误区 {context.weakMisconceptions!.length} 条
+          </span>
+        )}
       </div>
 
       <div className={`ai-chat ${variant === 'full' ? 'ai-chat-full' : ''}`} ref={chatRef}>
         {msgs.length === 0 && (
           <div className="msg assistant">
-            <div className="who">探理实验室</div>
-            我是你的 AI 助教。我现在能看到你屏幕上的这组参数——{metrics.description}。
+            <div className="who">概念与错题助教</div>
+            我是苏格拉底式物理助教，负责帮你理清概念、拆解误区和错题（不代算物理、不代写反思）。
             {ready
-              ? '有什么想不通的，直接问我。'
-              : '现在还没有接 AI，我先用内置知识回答你。想要更深入的答疑，点右上角 ⚙ 配一下 Key。'}
+              ? '有什么想不通的概念，直接问我；如果需要基于实时器具调参，进入实验台点顶栏「✦ AI 助教」即可。'
+              : '现在还没有接 AI，我先用内置引导回答你。想要深入答疑，点右上角 ⚙ 配一下 Key。'}
           </div>
         )}
 
         {msgs.map((m) => (
           <div key={m.id} className={`msg ${m.role} ${m.error ? 'error' : ''}`}>
-            {m.role === 'assistant' && <div className="who">AI 助教</div>}
+            {m.role === 'assistant' && <div className="who">概念助教</div>}
             <div style={m.error ? { color: 'var(--red)' } : undefined}>{m.text}</div>
-
-            {m.action && (
-              <button
-                className="btn-ghost btn-small"
-                style={{ marginTop: 8 }}
-                onClick={() => onApplyAction(m.action!)}
-              >
-                {m.action.type === 'mask'
-                  ? m.action.value
-                    ? '遮住透镜上半 →'
-                    : '揭开透镜 →'
-                  : `把 ${m.action.type} 调到 ${m.action.value} →`}
-              </button>
-            )}
 
             {m.quiz && (
               <div style={{ marginTop: 10 }}>
@@ -255,7 +234,7 @@ export default function AITutor({
 
         {busy && (
           <div className="msg assistant">
-            <div className="who">AI 助教</div>
+            <div className="who">概念助教</div>
             <span className="typing">
               <i />
               <i />
@@ -283,7 +262,7 @@ export default function AITutor({
               ask(input);
             }
           }}
-          placeholder={ready ? '问点什么…（Enter 发送）' : '未接 AI，先用内置知识回答'}
+          placeholder={ready ? '问一个物理概念或错题…（Enter 发送）' : '未接 AI，先用内置苏格拉底引导回答'}
         />
         <button onClick={() => ask(input)} disabled={busy || !input.trim()} title="发送">
           ↑
@@ -297,18 +276,17 @@ export default function AITutor({
   /* ================= 全屏模式 ================= */
   if (fullscreen) {
     return createPortal(
-      <div className="ai-fullscreen" role="dialog" aria-label="AI 助教 全屏">
+      <div className="ai-fullscreen" role="dialog" aria-label="概念与错题助教 全屏">
         <div className="ai-full-head">
           <span style={{ fontSize: 18 }}>✦</span>
-          <span className="t">AI 助教</span>
-          <span className={`badge ${ready ? 'on' : 'off'}`}>{ready ? '已连接' : '离线兜底'}</span>
+          <span className="t">概念与错题助教</span>
+          <span className={`badge ${ready ? 'on' : 'off'}`}>{ready ? '已连接' : '离线引导'}</span>
           <span className="spacer" />
           <button onClick={() => setFullscreen(false)} title="退出全屏（Esc）">
             ⤡ 退出全屏
           </button>
         </div>
         <div className="ai-full-body">{chatBody('full')}</div>
-
       </div>,
       document.body,
     );
@@ -331,11 +309,11 @@ export default function AITutor({
         title="拖动调宽度 · 双击复原"
       />
 
-      <aside className="ai-dock open" style={{ width }} aria-label="AI 助教">
+      <aside className="ai-dock open" style={{ width }} aria-label="概念与错题助教">
         <div className="ai-head">
           <span style={{ fontSize: 17 }}>✦</span>
-          <span className="t">AI 助教</span>
-          <span className={`badge ${ready ? 'on' : 'off'}`}>{ready ? '已连接' : '离线兜底'}</span>
+          <span className="t">概念与错题助教</span>
+          <span className={`badge ${ready ? 'on' : 'off'}`}>{ready ? '已连接' : '离线引导'}</span>
           <span className="spacer" />
           <button onClick={() => setFullscreen(true)} title="全屏">
             ⤢
@@ -347,7 +325,6 @@ export default function AITutor({
 
         {chatBody('dock')}
       </aside>
-
     </>
   );
 }

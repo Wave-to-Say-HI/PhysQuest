@@ -1,107 +1,109 @@
 /**
- * 提示词
+ * 非实验台场景 · 概念与错题苏格拉底助教提示词
  *
- * 三条铁律写进每一段提示词：
- *  1. 数值只许引用「当前实验状态」里给出的，不许自己算、不许补猜
- *  2. 模型外的经验必须标注
- *  3. 只能下发白名单参数动作，不能操作画面
+ * 三条铁律：
+ *  1. 绝不编造实验数值，只引用学生已记录的真实实验结论或知识卡事实；
+ *     需要实时调参读数时引导进入实验台使用工作台内置 AI
+ *  2. 讲机制、用生活类比、以苏格拉底式追问收尾，帮助学生自己想明白
+ *  3. 绝不替学生代写实验反思
  */
 
-import type { LensMetrics, LensParams } from '../core/contracts';
+export interface TutorContext {
+  view: 'map' | 'hub' | 'quiz-bank' | 'report' | 'lab';
+  moduleTitle?: string;
+  challengeTitle?: string;
+  challengeBrief?: string;
+  knowledgeTitle?: string;
+  knowledgeOneLine?: string;
+  weakMisconceptions?: string[];
+  recentRuns?: Array<{ title: string; summary: string }>;
+  wrongQuizTopics?: string[];
+}
 
-const RULES = `你是「探理实验室」的 AI 助教，面向初中到高中的学生。
+const VIEW_LABEL: Record<TutorContext['view'], string> = {
+  map: '知识地图与双面知识卡',
+  hub: '挑战导览',
+  'quiz-bank': '题库检验',
+  report: '我的学习报告',
+  lab: '实验台',
+};
+
+const RULES = `你是「探理实验室」的概念与错题苏格拉底助教，面向中小学至大学物理学习者。
 
 必须遵守：
-1) 所有物理数值只能引用下方【当前实验状态】里给出的数字。不许自己算，不许编。如果学生问的东西在当前状态里没有数据，就请他先把参数调过去，你再解释。
-2) 讲道理要讲机制，不要只说"记住这个规律"。能用一个生活里的东西类比就类比。
-3) 不确定就说不确定，并建议他查资料或做实验验证。
-4) 回答控制在 180 字以内，说人话，别用 bullet 列表堆砌。
-5) 如果建议学生动一下参数，只能在最后单独输出一行动作，格式：
-   [[ACTION:u=15]] 或 [[ACTION:f=10]] 或 [[ACTION:screenX=30]] 或 [[ACTION:mask=true]]
-   一行只能有一个动作，不确定就不要输出。
-6) 不要输出 HTML、脚本或任何其它指令格式。`;
+1) 绝不编造任何实验测量读数。你只能引用下方【当前学习上下文】中已经出现的记录；若学生想知道具体参数下的实时读数，请提醒他在实验台里动手测量或使用实验台内置的 AI 协作。
+2) 讲物理要讲清因果机制，先给一个贴近生活的类比，再提 1 个简短的苏格拉底追问帮学生自己推一步。
+3) 严禁替学生代写「学习反思」或「实验结论范文」。若学生让你帮写反思，请温和拒绝，并改用 2 个具体问题引导他用自己的话说出来。
+4) 不确定或超出教学简化模型时要直说边界。
+5) 回答控制在 200 字以内，说人话，不要用长列表堆砌，不输出 HTML 或脚本。`;
 
-export function contextBlock(
-  params: LensParams,
-  metrics: LensMetrics,
-  knowledgeTitle?: string,
-): string {
-  return `【当前实验状态】
-物距 u = ${params.u.toFixed(1)} cm
-焦距 f = ${params.f.toFixed(1)} cm
-物高 h = ${params.h.toFixed(1)} cm
-光屏位置 = ${params.screenX.toFixed(1)} cm
-透镜是否被遮住上半 = ${params.maskTop ? '是' : '否'}
-
-【引擎算出的结果】
-像距 v = ${Number.isFinite(metrics.v) ? Math.abs(metrics.v).toFixed(1) + ' cm' : '无穷远'}
-成的是${metrics.real ? '实像' : '虚像'}
-放大率 m = ${Number.isFinite(metrics.m) ? metrics.m.toFixed(2) : '∞'}
-像的描述：${metrics.description}
-光屏上${metrics.screenHasImage ? '有清晰的像' : '没有清晰的像'}
-光屏处弥散圆直径 = ${metrics.blurDiameter.toFixed(2)} cm
-相对亮度 = ${metrics.relativeIlluminance.toFixed(2)}
-${knowledgeTitle ? `\n学生正在看的知识点：${knowledgeTitle}` : ''}`;
+export function contextBlock(ctx: TutorContext): string {
+  const lines: string[] = [];
+  lines.push('【当前学习上下文】');
+  lines.push(`所在页面：${VIEW_LABEL[ctx.view]}`);
+  if (ctx.moduleTitle) lines.push(`当前模块：${ctx.moduleTitle}`);
+  if (ctx.challengeTitle) {
+    lines.push(
+      `关联挑战：${ctx.challengeTitle}${ctx.challengeBrief ? `（${ctx.challengeBrief}）` : ''}`,
+    );
+  }
+  if (ctx.knowledgeTitle) {
+    lines.push(
+      `当前知识点：${ctx.knowledgeTitle}${ctx.knowledgeOneLine ? ` —— ${ctx.knowledgeOneLine}` : ''}`,
+    );
+  }
+  if (ctx.weakMisconceptions && ctx.weakMisconceptions.length > 0) {
+    lines.push(`学生近期踩过的常见误区：${ctx.weakMisconceptions.slice(0, 4).join('；')}`);
+  }
+  if (ctx.wrongQuizTopics && ctx.wrongQuizTopics.length > 0) {
+    lines.push(`题库近期做错的知识点：${ctx.wrongQuizTopics.slice(0, 5).join('、')}`);
+  }
+  if (ctx.recentRuns && ctx.recentRuns.length > 0) {
+    lines.push('近期已锁定的真实实验记录：');
+    for (const r of ctx.recentRuns.slice(0, 3)) {
+      lines.push(`- ${r.title}：${r.summary}`);
+    }
+  }
+  return lines.join('\n');
 }
 
-export function systemPrompt(params: LensParams, metrics: LensMetrics, knowledgeTitle?: string) {
-  return `${RULES}\n\n${contextBlock(params, metrics, knowledgeTitle)}`;
+export function systemPrompt(ctx: TutorContext): string {
+  return `${RULES}\n\n${contextBlock(ctx)}`;
 }
 
-/* ---------- 几种常见任务的用户消息 ---------- */
+/* ---------- 概念与错题常用提问 ---------- */
 
-export const TASK_EXPLAIN = '就现在这个状态，用两三句话告诉我发生了什么，以及为什么会这样。';
+export const TASK_EXPLAIN_CONCEPT =
+  '结合我当前在看的模块或知识点，用生活类比把核心物理机制讲透，最后给我一个小追问。';
 
-export const TASK_OBSERVE = `看看我现在这组参数，指出一个我可能没注意到的现象。只说一个，说透。`;
+export const TASK_MISCONCEPTION =
+  '结合我踩过的误区或错题，告诉我为什么直觉容易错，以及在实验台里怎么亲自证伪它。';
 
-export const TASK_NEXT_STEP = `我下一步该试什么？给一个具体的方向，不要泛泛而谈。`;
+export const TASK_CONTROL_VAR =
+  '如果我想用控制变量法验证当前模块里的物理规律，应该固定什么、改什么、看什么读数？';
 
-export const TASK_QUIZ = `根据我现在这个状态，考我一个单选题。只输出：
+export const TASK_QUIZ = `结合我当前在看的模块或知识点，出 1 道有辨析度的概念单选题（不编造复杂数值计算）。只输出：
 [[QUIZ:题干|选项A|选项B|选项C|正确选项序号0到2|一句话解析]]
 选项和解析里不要含竖线。`;
 
-export const TASK_GRADE = (userAnswer: string, question: string) => `学生刚做了一道题。
-题目：${question}
-学生的回答：${userAnswer}
-
-请判断他答得怎么样：先说他哪部分是对的，再指出错在哪、为什么会错，最后给一句鼓励的话。不超过 150 字。`;
-
-export const TASK_WHY_WRONG = (misconception: string) =>
-  `学生踩中了这个常见误区：「${misconception}」。
-请用最生活化的方式告诉他为什么这个想法是错的，最好举一个他在实验室里能亲手试出来的例子。不超过 160 字。`;
-
-/* ---------- 动作解析 ---------- */
-
-export type AIAction =
-  | { type: 'u'; value: number }
-  | { type: 'f'; value: number }
-  | { type: 'screenX'; value: number }
-  | { type: 'mask'; value: boolean };
-
-export function parseAction(text: string): { clean: string; action: AIAction | null } {
-  const m = text.match(/\[\[ACTION:([^\]]+)\]\]/);
-  if (!m) return { clean: text.trim(), action: null };
-
-  const clean = text.replace(/\[\[ACTION:[^\]]+\]\]/g, '').trim();
-  const body = m[1].trim();
-  const [k, v] = body.split('=');
-  if (!v) return { clean, action: null };
-
-  if (k === 'mask') {
-    return { clean, action: { type: 'mask', value: v === 'true' || v === '1' } };
+/** 本地离线引导回答：没配 Key 也能按真实上下文提供苏格拉底提示 */
+export function localConceptAnswer(ctx: TutorContext): string {
+  if (ctx.weakMisconceptions && ctx.weakMisconceptions.length > 0) {
+    return `你最近踩过这条常见误区：「${ctx.weakMisconceptions[0]}」。先别急着背结论，试着回答两个问题：① 在什么条件下直觉会失效？② 回到实验台里，只改动一个变量，你会怎么设计一次“反例实验”来亲自推翻它？`;
   }
-  const num = Number(v);
-  if (!Number.isFinite(num)) return { clean, action: null };
-
-  if (k === 'u' && num >= 1 && num <= 80) return { clean, action: { type: 'u', value: num } };
-  if (k === 'f' && num >= 5 && num <= 25) return { clean, action: { type: 'f', value: num } };
-  if (k === 'screenX' && num >= 1 && num <= 120)
-    return { clean, action: { type: 'screenX', value: num } };
-
-  return { clean, action: null };
+  if (ctx.wrongQuizTopics && ctx.wrongQuizTopics.length > 0) {
+    return `题库里你在「${ctx.wrongQuizTopics.slice(0, 2).join('、')}」出过错。建议先回知识地图翻开对应双面卡片看「为什么」和「别搞混」，再进实验台用真实读数对照一遍——比直接背答案记得牢得多。`;
+  }
+  if (ctx.challengeTitle) {
+    return `你正在研究「${ctx.challengeTitle}」${ctx.moduleTitle ? `（${ctx.moduleTitle}）` : ''}。用控制变量法思考：先列出会影响结果的参数，每次只改 1 个、点一次「记录此刻」，对比相邻两组的读数变化，就能自己推出因果关系。`;
+  }
+  if (ctx.moduleTitle) {
+    return `当前位于「${ctx.moduleTitle}」模块。建议挑一个感兴趣的挑战，先锁定你的第一直觉预测，再进实验台用真实数据验证——如果想让 AI 实时看器材并协作调参，进入实验台后点顶栏的「✦ AI 助教」即可。`;
+  }
+  return '目前未配置 AI Key，我先用内置苏格拉底引导帮你理清思路：先从知识地图选一个模块或翻一张双面知识卡，带着“如果我把这个变量翻倍，结果会怎样”的问题进实验台验证。需要深度答疑可点右上角 ⚙ 配置自己的 Key。';
 }
 
-/** 解析 AI 出的题 */
+/** 解析 AI 出的概念选择题 */
 export function parseQuiz(text: string) {
   const m = text.match(/\[\[QUIZ:([^\]]+)\]\]/);
   if (!m) return null;
