@@ -57,6 +57,12 @@ interface Props {
   challengeBrief?: string;
   /** 这一步是「先猜」阶段还是「探索」阶段 */
   phaseLabel?: string;
+  /** 学生锁定的预测内容（只读提醒，让他在调参时始终记得自己当初猜了什么） */
+  predictionText?: string | null;
+  /** 本关已采集快照组数（让多组变量控制采样清晰可见，不弹窗打断） */
+  captureCount?: number;
+  /** 点击「我满意了」：若工作台就绪且有实验，先自动采一组最新快照再弹出满意度闸门 */
+  onSatisfied?: (snapshot: CaptureSnapshot | null) => void;
   /** 顶栏右侧的主按钮 */
   primaryAction?: { label: string; onClick: () => void } | null;
 }
@@ -76,6 +82,9 @@ export default function ImmersiveLab({
   challengeTitle,
   challengeBrief,
   phaseLabel,
+  predictionText,
+  captureCount = 0,
+  onSatisfied,
   primaryAction,
 }: Props) {
   const [ready, setReady] = useState(false);
@@ -88,6 +97,7 @@ export default function ImmersiveLab({
   const sentBuild = useRef<Props['buildRequest']>(null);
   const captureId = useRef<string | null>(null);
   const captureTimer = useRef<ReturnType<typeof setTimeout>>();
+  const captureAfter = useRef<((snapshot: CaptureSnapshot | null) => void) | null>(null);
 
   const send = useCallback((action: string, data: Record<string, string> = {}) => {
     frame.current?.contentWindow?.postMessage(
@@ -127,13 +137,17 @@ export default function ImmersiveLab({
         clearTimeout(captureTimer.current);
         captureId.current = null;
         setCapturing(false);
+        const after = captureAfter.current;
+        captureAfter.current = null;
 
         const snapshot = event.data.snapshot as CaptureSnapshot | undefined;
         if (!snapshot?.experiment?.id) {
           onMessage?.('采集失败，请等实验台保存完成后再试。');
+          after?.(null);
           return;
         }
         onCapture?.(snapshot);
+        after?.(snapshot);
       }
     };
 
@@ -189,17 +203,40 @@ export default function ImmersiveLab({
     send('clear-stage');
   };
 
-  const capture = () => {
-    if (!ready || capturing) return;
+  const runCapture = (after?: (snapshot: CaptureSnapshot | null) => void) => {
+    if (!ready || capturing) {
+      after?.(null);
+      return;
+    }
     const id = crypto.randomUUID();
     captureId.current = id;
+    captureAfter.current = after ?? null;
     setCapturing(true);
     send('capture', { requestId: id });
     captureTimer.current = setTimeout(() => {
       captureId.current = null;
+      const pendingAfter = captureAfter.current;
+      captureAfter.current = null;
       setCapturing(false);
       onMessage?.('采集超时，请等实验台保存完成后重试。');
+      pendingAfter?.(null);
     }, 10000);
+  };
+
+  const capture = () => runCapture();
+
+  const handlePrimaryClick = () => {
+    if (!primaryAction) return;
+    if (onSatisfied) {
+      // 有真实实验且工作台已就绪时，先自动抓一帧最新读数，再开满意度弹窗
+      if (ready && loadExperiment) {
+        runCapture((snap) => onSatisfied(snap));
+      } else {
+        onSatisfied(null);
+      }
+      return;
+    }
+    primaryAction.onClick();
   };
 
   const url = `${workbenchUrl(staticMode)}${
@@ -219,6 +256,11 @@ export default function ImmersiveLab({
             <b>{challengeTitle ?? '自由搭建实验台'}</b>
             {challengeBrief && <span>{challengeBrief}</span>}
           </div>
+          {predictionText && (
+            <span className="ib-pred" title={`你已锁定的预测：${predictionText}`}>
+              我的预测：{predictionText}
+            </span>
+          )}
         </div>
 
         <div className="ib-right">
@@ -252,11 +294,20 @@ export default function ImmersiveLab({
               分享链接
             </button>
           )}
-          <button className="ib-btn" disabled={!ready || capturing} onClick={capture}>
-            {capturing ? '记录中…' : '记录此刻'}
+          <button
+            className="ib-btn"
+            disabled={!ready || capturing}
+            onClick={capture}
+            title="安静记下这一组参数与读数，方便多组对照实验（不会打断你继续调）"
+          >
+            {capturing ? '记录中…' : captureCount > 0 ? `记录此刻（已采 ${captureCount} 组）` : '记录此刻'}
           </button>
           {primaryAction && (
-            <button className="ib-btn primary" onClick={primaryAction.onClick}>
+            <button
+              className="ib-btn primary"
+              disabled={Boolean(onSatisfied && capturing)}
+              onClick={handlePrimaryClick}
+            >
               {primaryAction.label}
             </button>
           )}

@@ -6196,3 +6196,65 @@ button:focus:not(:focus-visible) {
   font-size: 11.5px;
   color: var(--label-3);
 }
+
+/* ================= 预测提醒、满意度实测与揭晓 ================= */
+.ib-pred {
+  display: inline-block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--label-2);
+  border: 1px solid var(--line);
+}
+.immersive-lab.bar-collapsed .ib-pred {
+  display: none;
+}
+.sat-actual {
+  background: var(--surface-2);
+  border-radius: var(--r-ctrl);
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+.sat-actual .k {
+  font-size: 11.5px;
+  color: var(--label-3);
+  margin-bottom: 6px;
+}
+.sat-actual .v {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.sat-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.sat-explain {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--label-2);
+}
+.run-meta-extra {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.run-stars {
+  color: var(--orange);
+  letter-spacing: 1px;
+}
+.run-reason {
+  color: var(--label-2);
+}

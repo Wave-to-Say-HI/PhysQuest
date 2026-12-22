@@ -282,6 +282,21 @@ function readRun(raw: unknown, index: number): LockedRun {
   const readings = r.readings !== undefined ? readReadings(r.readings, at) : undefined;
   const summary = r.summary !== undefined ? readString(r, 'summary', at) : undefined;
 
+  let rating: number | undefined;
+  if (r.rating !== undefined && r.rating !== null) {
+    const val = readNum(r, 'rating', at);
+    if (!Number.isInteger(val) || val < 1 || val > 5) {
+      bad(`${at}的 rating 应该是 1 到 5 的整数，实际是 ${val}。`);
+    }
+    rating = val;
+  }
+
+  let reason: string | undefined;
+  if (r.reason !== undefined && r.reason !== null) {
+    const text = readString(r, 'reason', at).trim();
+    if (text) reason = text.slice(0, 300);
+  }
+
   const prediction = r.prediction;
   if (prediction !== null && prediction !== undefined && !isPlainObject(prediction)) {
     bad(`${at}的 prediction 要么是 null，要么是一个对象，实际是${describe(prediction)}。`);
@@ -295,6 +310,8 @@ function readRun(raw: unknown, index: number): LockedRun {
     ...(readings !== undefined ? { readings } : {}),
     ...(summary !== undefined ? { summary } : {}),
     ...(metrics !== undefined ? { metrics } : {}),
+    ...(rating !== undefined ? { rating } : {}),
+    ...(reason !== undefined ? { reason } : {}),
     prediction: pred
       ? {
           challengeId: readString(pred, 'challengeId', `${at}的 prediction`),

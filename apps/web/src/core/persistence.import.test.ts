@@ -53,6 +53,8 @@ describe('全模块学习记录导出与导入', () => {
         { label: '电阻 1 · 电压', value: 12, unit: 'V' },
       ],
       summary: '电流 0.12 A，符合欧姆定律',
+      rating: 5,
+      reason: '固定电阻后电压翻倍电流也翻倍',
       prediction: { challengeId: 'CH-K-E2-01', chosenIndex: 1, lockedAt: 1700000001000 },
       lockedAt: 1700000002000,
     };
@@ -75,8 +77,31 @@ describe('全模块学习记录导出与导入', () => {
     expect(summary.addedRuns).toBe(2);
     expect(learner.runs[0].labId).toBe('circuits');
     expect(learner.runs[0].readings?.[0].value).toBe(0.12);
+    expect(learner.runs[0].rating).toBe(5);
+    expect(learner.runs[0].reason).toBe('固定电阻后电压翻倍电流也翻倍');
     expect(learner.runs[1].labId).toBe('thermal');
     expect(learner.runs[1].summary).toBe('稳态热流 200 W');
+  });
+
+  it('会拒绝越界的 rating（必须为 1–5 整数）', () => {
+    const badRating = JSON.stringify({
+      format: 'physquest.learner',
+      version: 1,
+      learner: {
+        ...emptyState(),
+        runs: [
+          {
+            challengeId: 'CH-K-M2-01',
+            labId: 'mechanics',
+            params: { mass: 2 },
+            rating: 9,
+            prediction: null,
+            lockedAt: 1700000006000,
+          },
+        ],
+      },
+    });
+    expect(() => previewImport(badRating, emptyState())).toThrow(/rating/);
   });
 
   it('会过滤非光学 params 中的原型污染键，并拒绝非法 readings 结构', () => {

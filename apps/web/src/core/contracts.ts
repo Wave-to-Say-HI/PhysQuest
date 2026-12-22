@@ -269,6 +269,10 @@ export interface LockedRun {
     'v' | 'm' | 'real' | 'imageHeight' | 'screenHasImage' | 'blurDiameter' | 'description'
   >;
   prediction: PredictionRecord | null;
+  /** 学生自评星级（1–5），来自满意度闸门 */
+  rating?: number;
+  /** 学生填写的选参理由，来自满意度闸门 */
+  reason?: string;
   lockedAt: number;
 }
 

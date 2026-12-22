@@ -24,7 +24,14 @@ import KnowledgeMap from './components/knowledge-map/KnowledgeMap';
 import ControlPanel from './components/lab-workspace/ControlPanel';
 import CurveChart from './components/lab-workspace/CurveChart';
 import ObservationPanel from './components/lab-workspace/ObservationPanel';
-import SatisfactionGate from './components/lab-workspace/SatisfactionGate';
+import SatisfactionGate, { type SatisfactionConfirm } from './components/lab-workspace/SatisfactionGate';
+import {
+  buildLockedRunFromSnapshot,
+  capturesCountForChallenge,
+  describeActualResult,
+  extractReadingsFromSnapshot,
+  latestSnapshotForChallenge,
+} from './core/run-snapshot';
 import PredictionPanel from './components/prediction/PredictionPanel';
 import ReportView, { LearnerBackupPanel } from './components/report/ReportView';
 import { TeacherSummaryPanel } from './components/report/TeacherSummaryPanel';
@@ -358,11 +365,36 @@ export default function App() {
     return m === null ? null : Math.abs(m);
   };
 
-  /** 自由搭建：把「记录此刻」的快照存下来 */
-  const handleCapture = useCallback((snap: CaptureSnapshot) => {
-    setFreeRuns((prev) => [snap, ...prev].slice(0, 40));
-    setToast(`已记录：「${snap.experiment.title}」   t = ${snap.time.toFixed(3)} s`);
-  }, []);
+  const currentSnap = useMemo(
+    () => (challenge ? latestSnapshotForChallenge(freeRuns, challenge.id) : null),
+    [challenge, freeRuns],
+  );
+  const currentCaptureCount = useMemo(
+    () => (challenge ? capturesCountForChallenge(freeRuns, challenge.id) : 0),
+    [challenge, freeRuns],
+  );
+  const lockedPredictionRecord = challenge ? (learner.predictions[challenge.id] ?? null) : null;
+  const lockedPredictionText =
+    challenge && lockedPredictionRecord
+      ? (challenge.prediction.options[lockedPredictionRecord.chosenIndex] ?? null)
+      : null;
+
+  /** 自由搭建：把「记录此刻」的快照安静存下来，不弹窗打断多组对照采样 */
+  const handleCapture = useCallback(
+    (snap: CaptureSnapshot) => {
+      setFreeRuns((prev) => {
+        const next = [snap, ...prev].slice(0, 40);
+        const count = challenge ? capturesCountForChallenge(next, challenge.id) : 0;
+        setToast(
+          count > 0
+            ? `已记录第 ${count} 组：「${snap.experiment.title}」   t = ${snap.time.toFixed(3)} s`
+            : `已记录：「${snap.experiment.title}」   t = ${snap.time.toFixed(3)} s`,
+        );
+        return next;
+      });
+    },
+    [challenge],
+  );
 
   /** 用知识点提示词让 AI 搭 —— 直接进实验台（自由模式，不挂挑战） */
   const handleBuildKnowledge = useCallback(
@@ -410,72 +442,36 @@ export default function App() {
   };
 
   /**
-   * 锁定一次探索。
-   *
-   * ★ 关键修复：原来无论哪一关（电学、热学、声学…）都塞 `solve(params)` 的透镜度量，
-   *   于是「电学实验」最后的结论写的是「倒立、缩小的实像」。
-   *   现在按 challenge.labId 分开：
-   *     - 光学关：记透镜度量（metrics）
-   *     - 其它关：记最近一次「记录此刻」拿到的引擎读数（readings + summary）
+   * 锁定一次探索：
+   *  - 严格匹配 openedChallenge === challenge.id 的快照，绝不串用上一关
+   *  - 持久化星级 rating 与选参理由 reason
    */
-  const confirmLock = () => {
+  const confirmLock = ({ rating, reason }: SatisfactionConfirm) => {
     if (!challenge) return;
-    const isOptics = challenge.labId === 'optics-lens';
-    const lastSnap = freeRuns[0];
-    const snapChannels = lastSnap?.readings?.channels ?? {};
-    const readings = Object.entries(snapChannels)
-      .filter(([, v]) => v && typeof v.value === 'number' && v.valid !== false)
-      .slice(0, 12)
-      .map(([, v]) => ({ label: v.label, value: v.value, unit: v.unit }));
-
-    const run: LockedRun = {
-      challengeId: challenge.id,
-      labId: challenge.labId,
-      params: isOptics ? params : { ...(snapChannels ? {} : {}) },
-      prediction: learner.predictions[challenge.id] ?? null,
-      lockedAt: Date.now(),
-    };
-
-    if (isOptics) {
-      run.metrics = {
-        v: metrics.v,
-        m: metrics.m,
-        real: metrics.real,
-        imageHeight: metrics.imageHeight,
-        screenHasImage: metrics.screenHasImage,
-        blurDiameter: metrics.blurDiameter,
-        description: metrics.description,
-      };
-      run.summary = metrics.description;
-    } else {
-      // 非光学：参数和结论都来自实验台的真实读数，不掺透镜公式
-      if (lastSnap) {
-        const comps = lastSnap.experiment?.components ?? [];
-        const p: Record<string, unknown> = {};
-        for (const c of comps) {
-          for (const [k, v] of Object.entries(c.params ?? {})) {
-            if (typeof v === 'number' && Number.isFinite(v)) p[k] = v;
-          }
-        }
-        run.params = p;
-      }
-      run.readings = readings;
-      run.summary = readings.length
-        ? readings.map((r) => `${r.label} ${Number(r.value.toFixed(3))} ${r.unit}`).join('，')
-        : '这次锁定没有采到读数——回实验台点「记录此刻」再锁定。';
-    }
+    const snap = latestSnapshotForChallenge(freeRuns, challenge.id);
+    const predRecord = learner.predictions[challenge.id] ?? null;
+    const run = buildLockedRunFromSnapshot({
+      challenge,
+      snapshot: snap,
+      prediction: predRecord,
+      rating,
+      reason,
+      fallbackParams: params,
+      fallbackMetrics: metrics,
+    });
     setLocked(run);
     setLearner((s) => {
       let next = pushRun(s, run);
-      challenge.misconceptionIds.forEach((id) => {
-        next = hitMisconception(next, id);
-      });
+      const guessedWrong =
+        predRecord !== null && predRecord.chosenIndex !== challenge.prediction.answerIndex;
+      if (guessedWrong || predRecord === null) {
+        challenge.misconceptionIds.forEach((id) => {
+          next = hitMisconception(next, id);
+        });
+      }
       return next;
     });
-    // ★ 锁定后不再强制做题。
-    //   原来这里直接 setPhase('quiz') 弹题，学生刚做完实验就被推进题库，
-    //   而且做的还是「这一关」的题，不是他自己挑的。
-    //   现在只记一条锁定的记录，然后回实验台；要去做题由学生自己从顶栏进。
+    // 锁定后不强制做题，回到实验台并弹一条非阻断建议条
     setPhase('explore');
     setLockedNotice(true);
   };
@@ -683,6 +679,8 @@ export default function App() {
             phaseLabel={
               challenge ? (prediction === null ? '还没预测' : '探索中') : undefined
             }
+            predictionText={lockedPredictionText}
+            captureCount={currentCaptureCount}
             primaryAction={
               challenge
                 ? prediction === null
@@ -690,16 +688,20 @@ export default function App() {
                   : { label: '我满意了', onClick: () => setPhase('gate') }
                 : null
             }
+            onSatisfied={
+              challenge && prediction !== null
+                ? () => {
+                    setPhase('gate');
+                  }
+                : undefined
+            }
             buildRequest={buildRequest}
             onBuildConsumed={clearBuildRequest}
             onExit={() => {
               setPhase('explore');
               setView(challenge ? 'hub' : 'map');
             }}
-            onCapture={(snap) => {
-              handleCapture(snap);
-              if (challenge) setPhase('gate');
-            }}
+            onCapture={handleCapture}
             onMessage={setToast}
             aiConfig={aiConfig}
           />
@@ -820,6 +822,16 @@ export default function App() {
                             <div className="run-result">
                               {r.summary ?? r.metrics?.description ?? '（这条记录没有结论）'}
                             </div>
+                            {(r.rating !== undefined || r.reason) && (
+                              <div className="run-meta-extra">
+                                {r.rating !== undefined && (
+                                  <span className="run-stars" title={`自评 ${r.rating} 星`}>
+                                    {'★'.repeat(r.rating)}
+                                  </span>
+                                )}
+                                {r.reason && <span className="run-reason">理由：{r.reason}</span>}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -837,7 +849,10 @@ export default function App() {
         {phase === 'gate' && challenge && (
           <SatisfactionGate
             challenge={challenge}
-            metrics={metrics}
+            actualSummary={describeActualResult(challenge, currentSnap, metrics)}
+            actualReadings={extractReadingsFromSnapshot(currentSnap)}
+            prediction={lockedPredictionRecord}
+            captureCount={currentCaptureCount}
             onCancel={() => setPhase('explore')}
             onConfirm={confirmLock}
           />
