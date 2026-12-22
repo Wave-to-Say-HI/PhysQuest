@@ -111,7 +111,7 @@ export interface AutoChallenge {
   knowledgeIds: string[];
   misconceptionIds: string[];
   difficulty: string;
-  prediction: { prompt: string; options: string[]; answerIndex: number };
+  prediction: { prompt: string; options: string[]; answerIndex: number; explanation?: string };
   build: {
     models: string[];
     variables: string[];

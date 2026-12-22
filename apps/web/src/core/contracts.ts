@@ -167,6 +167,8 @@ export interface PredictionQuestion {
   options: string[];
   /** 正确选项的下标（用于事后对比，不用于判错） */
   answerIndex: number;
+  /** 揭晓猜测时的简短物理原理说明（可选） */
+  explanation?: string;
 }
 
 /* ============================================================

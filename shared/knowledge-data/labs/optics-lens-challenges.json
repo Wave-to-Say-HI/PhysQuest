@@ -22,13 +22,14 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "确认光在同一个介质里沿直线传播，挡住就过不去。",
+        "prompt": "激光、小孔光阑和探测器三点成一线，现在把光阑整体向上挪偏离光轴（遮挡盘挡住光束），探测器还能收到激光吗？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "能收到一半左右，光会绕过光阑边缘弯过来",
+          "读数直接掉到 0，光在均匀介质里沿直线传播不会拐弯",
+          "读数不变，只是变暗一点"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "几何光学下光在均匀介质中严格沿直线传播，只要通光孔偏离光束直线路径，光束被遮挡吸收，探测器读数立即归零。"
       },
       "build": {
         "models": [
@@ -71,13 +72,14 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "转动镜面，看反射光跟着改变方向。",
+        "prompt": "水平激光射向平面镜，如果把平面镜（及其法线）顺时针转动 15°，反射光线会跟着转动多少度？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "也转动 15°",
+          "转动 30°（镜面转角的 2 倍）",
+          "不转动，只有入射光转时反射光才转"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "镜面转 θ 使入射角改变 θ，因反射角始终等于入射角，入射光与反射光的夹角共改变 2θ（30°）。"
       },
       "build": {
         "models": [
@@ -116,17 +118,21 @@
       "knowledgeIds": [
         "K-O1-05"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-01",
+        "MIS-O2-03"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "把物距调到小于焦距，看到正立放大的虚像；再拉到大于焦距，看它翻成倒立。",
+        "prompt": "焦距 10 cm 的放大镜，把小物体从 5 cm 处慢慢拉远到 15 cm 处，看到的像和光屏上的情况会怎么变？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "始终是正立放大的，只是越来越模糊",
+          "先在 u < f 成正立放大虚像（屏接不到），跨过焦距后翻转成倒立实像（屏可接住）",
+          "越拉远像一直变得越大且始终正立"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "焦距 f 是虚实像与正倒立的分界点：u < f 成正立放大虚像，u > f 后反转为倒立实像并能在光屏承接。"
       },
       "build": {
         "models": [
@@ -164,17 +170,20 @@
       "knowledgeIds": [
         "K-O2-02"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-10"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "把凸透镜和凹透镜放在同一条光路上，比较出射光是收拢还是散开。",
+        "prompt": "把凹透镜放在平行激光光路上，移到镜后任何位置放置光屏，能不能接到一个汇聚亮斑（实焦点）？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "能，只是焦点离透镜更远一些",
+          "不能，凹透镜使光线发散，镜后只会越照越散",
+          "能，但必须把光屏贴近透镜背面"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "凹透镜对光有发散作用，出射光线在镜后不会相交，只能反向延长在入射侧交于虚焦点，光屏永远接不到实像。"
       },
       "build": {
         "models": [
@@ -218,13 +227,14 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "用平行光找到焦点，再把焦点到透镜的距离量出来，确认它就是焦距。",
+        "prompt": "平行激光穿过焦距 1.5 m 的凸透镜，沿着主光轴把探测器从镜后 0.5 m 移到 3.0 m，探测器在哪个位置收到的光功率最集中？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "紧贴透镜后面（0.5 m）最集中，因为离光源最近",
+          "距离透镜 1.5 m 的焦点处光斑最集中",
+          "距离透镜 3.0 m（2f）处最集中"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "平行于主光轴的光束经凸透镜折射后会聚于焦距 f = 1.5 m 处的焦点，过了焦点光线又会重新发散开。"
       },
       "build": {
         "models": [
@@ -263,17 +273,21 @@
       "knowledgeIds": [
         "K-O2-05"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-05",
+        "MIS-O2-06"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "把物距调到二倍焦距以外，验证像倒立、缩小、且落在 f 与 2f 之间。",
+        "prompt": "焦距 10 cm 的凸透镜，把物体放在 30 cm（大于 2f）处，清晰的像会落在透镜另一侧的哪个区间？大小如何？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "落在 10–20 cm 之间，倒立、缩小",
+          "落在 20 cm 以外，倒立、放大",
+          "落在 30 cm 处，倒立、等大"
         ],
-        "answerIndex": 1
+        "answerIndex": 0,
+        "explanation": "u > 2f 时像距满足 f < v < 2f（u = 30, f = 10 得 v = 15 cm），成倒立缩小的实像，这正是照相机的成像区间。"
       },
       "build": {
         "models": [
@@ -311,17 +325,20 @@
       "knowledgeIds": [
         "K-O3-01"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-08"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "用三组不同的物距验证 1/f = 1/u + 1/v。",
+        "prompt": "焦距 10 cm 的凸透镜，物体在 15 cm 处成清晰像；现在换一片焦距更长（12 cm）的凸透镜并保持物距 15 cm 不变，像距和像的大小怎么变？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "焦距更长折光更弱，像会跑得更远（30 cm → 60 cm）且变得更大",
+          "焦距变长后，像会拉近到透镜旁边并变小",
+          "物距没动，所以像距也不变"
         ],
-        "answerIndex": 1
+        "answerIndex": 0,
+        "explanation": "由 1/v = 1/f − 1/u，u = 15 cm 不变而 f 由 10 增至 12 cm 时，1/v 变小导致像距 v 由 30 cm 增至 60 cm，|m| 由 2 增至 4。"
       },
       "build": {
         "models": [
@@ -358,17 +375,20 @@
       "knowledgeIds": [
         "K-O3-02"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-09"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "验证 m = −v/u，并看清负号表示倒立。",
+        "prompt": "焦距 10 cm 的凸透镜，物体在 u = 30 cm 时测得放大率 m = −0.5；把物体挪近到 u = 15 cm，放大率 m 会变成多少？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "−1.0，因为物距减半像大一倍",
+          "−2.0，像高翻成物高的 2 倍且依然倒立",
+          "+2.0，变成正立放大"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "u = 15 cm 时由成像公式得 v = 30 cm，代入 m = −v/u = −30/15 = −2.0，负号表示倒立，并非简单按物距反比翻倍。"
       },
       "build": {
         "models": [
@@ -405,17 +425,20 @@
       "knowledgeIds": [
         "K-O3-03"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-03"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "看清虚像时 v 取负值，以及为什么这样约定能让一条公式管两种情况。",
+        "prompt": "焦距 10 cm 的凸透镜，把物体放在 u = 5 cm（焦距以内）代入薄透镜公式 1/f = 1/u + 1/v，算出的像距 v 是多少、负号代表什么？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "v = +10 cm，像在透镜另一侧 10 cm 处",
+          "v = −10 cm，负号表示与物体同侧的虚像，光屏接不到",
+          "公式对虚像完全不成立，算不出结果"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "1/v = 1/10 − 1/5 = −1/10 得 v = −10 cm，约定实像 v > 0、虚像 v < 0 使同一条公式同时统管实像和虚像。"
       },
       "build": {
         "models": [
@@ -451,17 +474,20 @@
       "knowledgeIds": [
         "K-O3-04"
       ],
-      "misconceptionIds": [],
+      "misconceptionIds": [
+        "MIS-O2-04"
+      ],
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "确认不只三条特殊光线，任何一条从物点发出的光线出射后都过像点。",
+        "prompt": "除了教科书常画的“三条特殊光线”，如果用黑纸把这三条特殊光线恰好挡住，只让其他普通斜射光线通过透镜，像还在吗？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "像消失了，只有三条特殊光线负责成像",
+          "像依然完整留在同一位置，只是亮度变暗",
+          "像会裂成好几个重影"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "任意一条从物点射出并通过透镜的光线折射后都交于同一个像点；特殊光线只是方便几何作图，并非成像特权光线。"
       },
       "build": {
         "models": [
@@ -501,13 +527,14 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "把两片透镜串起来，验证「第一个的像就是第二个的物」。",
+        "prompt": "第一片凸透镜（f₁ = 1.5 m）把平行激光会聚在镜后 1.5 m 处；在焦点前方（距第一片 1.0 m 处）再插一片凸透镜（f₂ = 1.0 m），最终会聚点会往哪移？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "变得更靠近第二片透镜（提前会聚）",
+          "推得比原来 1.5 m 更远",
+          "被第二片透镜重新拉回平行光"
         ],
-        "answerIndex": 1
+        "answerIndex": 0,
+        "explanation": "正在会聚的光束遇到第二片凸透镜会被进一步向光轴偏折（对第二片透镜构成虚物 u₂ = −0.5 m），因此会聚点更靠近镜片。"
       },
       "build": {
         "models": [
@@ -550,13 +577,14 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "比较自由传播与两片薄透镜组成的近轴系统，验证矩阵预测的光线高度与倾角。",
+        "prompt": "两片焦距分别为 f₁ 和 f₂ 的薄透镜共轴排列，把间距恰好调到 d = f₁ + f₂，一束平行激光穿过整套系统后出射光会怎样？",
         "options": [
-          "做出来会和我预期的一样",
-          "不完全一样，需要调整",
-          "完全不一样"
+          "会聚在第二片透镜的焦点上",
+          "再次变回平行光（无焦望远镜系统），光束宽度按 f₂/f₁ 缩放",
+          "剧烈发散，无法汇聚"
         ],
-        "answerIndex": 1
+        "answerIndex": 1,
+        "explanation": "当 d = f₁ + f₂ 时系统 ABCD 矩阵元素 C = −(f₁ + f₂ − d)/(f₁f₂) = 0，平行入射光出射仍平行，横向放大倍率 M = −f₂/f₁。"
       },
       "build": {
         "models": [
