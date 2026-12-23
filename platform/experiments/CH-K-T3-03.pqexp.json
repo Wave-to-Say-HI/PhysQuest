@@ -1,0 +1,51 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "查理定律",
+    "description": "保持体积 V 与物质的量 n 恒定，改变热力学温度 T，验证等容条件下 p/T = 常量。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-t3-03",
+    "title": "查理定律",
+    "goal": "验证中文教材所定义的等容查理定律：V、n 不变时，压强与热力学温度（K）成正比，而不是与摄氏温度成正比。",
+    "observation": "保持体积 0.024 m³ 与 1 mol 不变，将温度从 300 K 调到 600 K，观察压强与内能是否恰好翻倍（对比 27℃→327℃ 的误算）。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 0,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false,
+      "temperature": 27
+    },
+    "components": [
+      {
+        "id": "piston-1",
+        "kind": "gas_piston",
+        "name": "等容气缸",
+        "position": [0, 1, 0],
+        "params": {
+          "moles": 1,
+          "volume": 0.024,
+          "temperature": 300,
+          "gamma": 1.4
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "thermal",
+      "challengeId": "CH-K-T3-03",
+      "knowledgeIds": ["K-T3-03"],
+      "variables": ["热力学温度"],
+      "steps": ["气体压强", "气体内能"],
+      "limitations": "采用等容查理定律（p/T=常量），必须使用开尔文温标；英文 Charles' law 常指等压 V/T。"
+    }
+  }
+}

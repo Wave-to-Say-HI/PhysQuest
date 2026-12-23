@@ -1938,6 +1938,105 @@
         "stage": "university",
         "domain": "力学"
       }
+    },
+    {
+      "id": "CH-K-M2-15",
+      "labId": "mechanics",
+      "title": "定滑轮与动滑轮",
+      "brief": "用真实滑轮模型切换承重绳股数 n=1（定滑轮）与 n=2（动滑轮），对比实际拉力与省力倍数。",
+      "hint": "把重物设为 10 kg、效率 1.0，比较 n=1 与 n=2 时的实际拉力。",
+      "winCondition": {
+        "metric": "m",
+        "op": "<",
+        "value": 0
+      },
+      "auto": true,
+      "multiAnswer": true,
+      "knowledgeIds": [
+        "K-M2-15"
+      ],
+      "misconceptionIds": [],
+      "demoScriptId": "",
+      "difficulty": "beginner",
+      "prediction": {
+        "prompt": "用理想动滑轮（n=2，忽略摩擦与动滑轮重）把 10 kg 重物匀速拉高 1 m，需要多大力、拉出多长绳子？",
+        "options": [
+          "力 98 N，拉绳 1 m",
+          "力 49 N，拉绳 2 m",
+          "力 49 N，拉绳 0.5 m"
+        ],
+        "answerIndex": 1,
+        "explanation": "理想动滑轮省一半力（F = G/2 = 49 N），但必须费 2 倍距离（s = 2h = 2 m），总功仍为 98 J。"
+      },
+      "build": {
+        "models": [
+          "pulley"
+        ],
+        "variables": [
+          "承重绳股数 n",
+          "重物质量"
+        ],
+        "observations": [
+          "实际拉力 (N)",
+          "理想拉力 (N)",
+          "实际省力倍数"
+        ],
+        "construction": "放置滑轮装置（10 kg，η=1.0），在 n=1 与 n=2 间切换读取拉力与省力倍数。",
+        "prompt": "在 Fieldlab 中放置 pulley（loadMass=10, strands=1, efficiency=1.0, gravity=9.8），引导对比定滑轮（n=1）与动滑轮（n=2）。",
+        "stage": "junior",
+        "domain": "mechanics",
+        "limitations": "准静态平衡模型 F = mg/(n·η)，不含动滑轮加速度与绳弹性。"
+      }
+    },
+    {
+      "id": "CH-K-M2-16",
+      "labId": "mechanics",
+      "title": "滑轮组与省力费距离",
+      "brief": "调节滑轮组承重绳股数 n 与机械效率 η，理解为什么“越省力的真实机械往往越费功”。",
+      "hint": "固定 n=4、20 kg，把效率 η 从 1.0 降到 0.8 再降到 0.5，看实际拉力涨了多少。",
+      "winCondition": {
+        "metric": "m",
+        "op": "<",
+        "value": 0
+      },
+      "auto": true,
+      "multiAnswer": true,
+      "knowledgeIds": [
+        "K-M2-16"
+      ],
+      "misconceptionIds": [],
+      "demoScriptId": "",
+      "difficulty": "intermediate",
+      "prediction": {
+        "prompt": "一个承重绳股数 n=4、但存在摩擦导致机械效率 η=0.8 的滑轮组，能把 196 N 重物的拉力降到理想值的多少？",
+        "options": [
+          "49 N（和理想一样）",
+          "约 61.3 N（比理想拉力更大）",
+          "约 39.2 N（效率低反而更省力）"
+        ],
+        "answerIndex": 1,
+        "explanation": "实际拉力 F = G/(n·η) = 196/(4×0.8) = 61.25 N；摩擦与额外重物让拉力变大，任何机械都不省功。"
+      },
+      "build": {
+        "models": [
+          "pulley"
+        ],
+        "variables": [
+          "承重绳股数 n",
+          "机械效率 η",
+          "重物质量"
+        ],
+        "observations": [
+          "实际拉力 (N)",
+          "理想拉力 (N)",
+          "实际省力倍数"
+        ],
+        "construction": "放置滑轮组（20 kg，n=4，η=0.8），调节 η 与 n 对比实际与理想拉力。",
+        "prompt": "在 Fieldlab 中放置 pulley（loadMass=20, strands=4, efficiency=0.8, gravity=9.8），验证 F = mg/(n·η)。",
+        "stage": "junior",
+        "domain": "mechanics",
+        "limitations": "集中参数机械效率 η，未细分动滑轮重与轮轴摩擦占比。"
+      }
     }
   ]
 }

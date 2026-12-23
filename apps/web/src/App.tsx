@@ -351,17 +351,36 @@ export default function App() {
     setView('hub');
   }, []);
 
-  /** 从知识点直接进实验台：找到包含这个知识点的挑战，参数跳到卡片给的预设 */
+  /** 从知识点直接进实验台：同时检索手写与自动挑战，切换到对应模块与「先猜/实验台」 */
   const openKnowledge = useCallback(
     (knowledgeId: string) => {
-      const card = KNOWLEDGE.find((k) => k.id === knowledgeId);
-      const ch = CHALLENGES.find((c) => c.knowledgeIds.includes(knowledgeId));
-      if (!card || !ch) return;
-      const meta = labById('optics-lens');
+      const optCard = KNOWLEDGE.find((k) => k.id === knowledgeId);
+      const hand = CHALLENGES.find((c) => c.knowledgeIds.includes(knowledgeId));
+      const auto = !hand ? AUTO_CHALLENGES.find((c) => c.knowledgeIds.includes(knowledgeId)) : undefined;
+      const ch: Challenge | null = hand
+        ? hand
+        : auto
+          ? {
+              id: auto.id,
+              labId: auto.labId,
+              title: auto.title,
+              brief: auto.brief,
+              hint: auto.hint,
+              winCondition: { metric: 'm', op: '<', value: 0 },
+              multiAnswer: true,
+              knowledgeIds: auto.knowledgeIds,
+              misconceptionIds: auto.misconceptionIds,
+              demoScriptId: '',
+              difficulty: 'beginner',
+              prediction: auto.prediction,
+            }
+          : null;
+      if (!ch) return;
+      const meta = labById(ch.labId);
       if (!meta) return;
       setLabId(meta.id);
       setChallenge(ch);
-      setParams({ ...(meta.defaultParams ?? DEFAULT_LENS_PARAMS), ...card.labPreset });
+      setParams({ ...(meta.defaultParams ?? DEFAULT_LENS_PARAMS), ...(optCard?.labPreset ?? {}) });
       setPrediction(learner.predictions[ch.id]?.chosenIndex ?? null);
       setLocked(null);
       setPhase(learner.predictions[ch.id] ? 'explore' : 'predict');

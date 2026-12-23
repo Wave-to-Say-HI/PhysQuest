@@ -91,7 +91,9 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
 
   const detail = detailId ? (ALL_CARDS.find((k) => k.id === detailId) as CardData | undefined) : null;
   const detailPrompt = detailId ? promptById(detailId) : null;
-  const challengeFor = (kid: string) => CHALLENGES.find((c) => c.knowledgeIds.includes(kid));
+  const challengeFor = (kid: string) =>
+    CHALLENGES.find((c) => c.knowledgeIds.includes(kid)) ??
+    AUTO_CHALLENGES.find((c) => c.knowledgeIds.includes(kid));
   const resolveKnowledge = (id: string) => ALL_CARDS.find((k) => k.id === id);
 
   return (
@@ -143,6 +145,34 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
                 </div>
               </button>
             ))}
+            <button
+              className="module-card"
+              onClick={() => {
+                setDomain('modern');
+                setSupport('all');
+                setOnlyReady(false);
+                setView('list');
+              }}
+            >
+              <div className="module-card-top">
+                <span className="module-icon">◎</span>
+                <span className="badge">公式试算 + 概念探索</span>
+              </div>
+              <h3>近代物理</h3>
+              <p className="module-sub">相对论 · 量子 · 原子核</p>
+              <p className="module-intro">
+                覆盖光电效应、德布罗意波、能级跃迁与狭义相对论等 20 个核心知识点；坦诚标注尚无量子实时求解器，支持公式试算与双面知识卡精读。
+              </p>
+              <div className="module-stages">
+                <span className="stage-tag">{STAGE_LABEL.senior}</span>
+                <span className="stage-tag">{STAGE_LABEL.university}</span>
+              </div>
+              <div className="module-meta">
+                <span>{ALL_CARDS.filter((c) => c.domain === 'modern').length} 张知识卡</span>
+                <span>去翻卡片</span>
+                <span className="arrow">→</span>
+              </div>
+            </button>
           </div>
 
           <div className="hub-stats" style={{ margin: '34px 0 6px' }}>

@@ -1,0 +1,50 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "定滑轮与动滑轮",
+    "description": "切换承重绳股数 n=1（定滑轮）与 n=2（动滑轮），对比实际拉力、理想拉力与省力倍数。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-m2-15",
+    "title": "定滑轮与动滑轮",
+    "goal": "对比定滑轮（n=1，只改方向不省力）与动滑轮（n=2，省一半力但拉绳距离翻倍）的力学差异。",
+    "observation": "重物质量保持 10 kg、效率设为 1.0，把承重绳股数从 1 改为 2，观察实际拉力是否从 98 N 降到 49 N，实际省力倍数变为 2。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 9.8,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false
+    },
+    "components": [
+      {
+        "id": "pulley-1",
+        "kind": "pulley",
+        "name": "滑轮装置",
+        "position": [0, 1.5, 0],
+        "params": {
+          "loadMass": 10,
+          "strands": 1,
+          "efficiency": 1.0,
+          "gravity": 9.8
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "mechanics",
+      "challengeId": "CH-K-M2-15",
+      "knowledgeIds": ["K-M2-15"],
+      "variables": ["承重绳股数 n", "重物质量"],
+      "steps": ["实际拉力", "理想拉力", "实际省力倍数"],
+      "limitations": "准静态受力平衡模型（F = mg/(n·η)），不含动滑轮瞬时加速度与绳子弹性形变。"
+    }
+  }
+}

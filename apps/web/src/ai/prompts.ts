@@ -9,7 +9,8 @@
  */
 
 export interface TutorContext {
-  view: 'map' | 'hub' | 'quiz-bank' | 'report' | 'lab';
+  view: 'map' | 'hub' | 'quiz-bank' | 'report' | 'lab' | 'teacher';
+  stage?: 'primary' | 'junior' | 'senior' | 'university';
   moduleTitle?: string;
   challengeTitle?: string;
   challengeBrief?: string;
@@ -26,6 +27,7 @@ const VIEW_LABEL: Record<TutorContext['view'], string> = {
   'quiz-bank': '题库检验',
   report: '我的学习报告',
   lab: '实验台',
+  teacher: '教师端课堂汇总',
 };
 
 const RULES = `你是「探理实验室」的概念与错题苏格拉底助教，面向中小学至大学物理学习者。

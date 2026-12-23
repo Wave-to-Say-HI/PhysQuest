@@ -39,6 +39,7 @@ const VIEW_BADGE: Record<TutorContext['view'], string> = {
   'quiz-bank': '题库',
   report: '学习报告',
   lab: '实验台',
+  teacher: '教师汇总',
 };
 
 export default function AITutor({

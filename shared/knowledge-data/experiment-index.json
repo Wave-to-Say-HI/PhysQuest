@@ -1,6 +1,6 @@
 {
-  "count": 116,
-  "total": 133,
+  "count": 122,
+  "total": 135,
   "has": {
     "CH-K-M1-01": true,
     "CH-K-M1-02": true,
@@ -117,6 +117,12 @@
     "CH-O2-02": true,
     "CH-O2-03": true,
     "CH-O2-04": true,
-    "CH-O2-05": true
+    "CH-O2-05": true,
+    "CH-K-T3-01": true,
+    "CH-K-T3-02": true,
+    "CH-K-T3-03": true,
+    "CH-K-T3-04": true,
+    "CH-K-M2-15": true,
+    "CH-K-M2-16": true
   }
 }

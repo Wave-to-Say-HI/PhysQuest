@@ -1,0 +1,50 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "滑轮组与省力费距离",
+    "description": "调控滑轮组承重绳股数 n 与机械效率 η，验证 F = G/(n·η) 并认识任何机械都不省功。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-m2-16",
+    "title": "滑轮组与省力费距离",
+    "goal": "探究承重绳股数 n 与机械效率 η 对滑轮组实际拉力和省力倍数的影响，破除“滑轮组能省功”误区。",
+    "observation": "重物 20 kg、n=4 时，依次把机械效率 η 从 1.00 调到 0.80 和 0.50，观察实际拉力如何增大、省力倍数如何跌破 4 倍。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 9.8,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false
+    },
+    "components": [
+      {
+        "id": "pulley-1",
+        "kind": "pulley",
+        "name": "滑轮组",
+        "position": [0, 1.5, 0],
+        "params": {
+          "loadMass": 20,
+          "strands": 4,
+          "efficiency": 0.8,
+          "gravity": 9.8
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "mechanics",
+      "challengeId": "CH-K-M2-16",
+      "knowledgeIds": ["K-M2-16"],
+      "variables": ["承重绳股数 n", "机械效率 η", "重物质量"],
+      "steps": ["实际拉力", "理想拉力", "实际省力倍数"],
+      "limitations": "效率 η 为集中参数，未细分动滑轮重、轮轴摩擦与空气阻力各自占比。"
+    }
+  }
+}

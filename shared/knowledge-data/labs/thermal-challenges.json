@@ -547,8 +547,8 @@
       "id": "CH-K-T3-01",
       "labId": "thermal",
       "title": "气体状态参量",
-      "brief": "这一条平台做不出实验：气体状态参量需要 p、V、T 三个量，平台只有 T。",
-      "hint": "去看知识卡背面的「模型边界」，那里写了完整的原因。",
+      "brief": "使用理想气体活塞缸（PV = nRT），分别调整物质的量、体积与热力学温度，观察压强与内能如何响应。",
+      "hint": "每次只改一个量：先动 V，再动 T，最后动 n；注意温度单位是开尔文 K。",
       "winCondition": {
         "metric": "m",
         "op": "<",
@@ -563,31 +563,41 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "「气体状态参量」这一条需要什么，平台才有？",
+        "prompt": "气体温度从 300 K 升高到 600 K，同时体积保持不变，压强会怎么变？",
         "options": [
-          "气体状态参量需要 p、V、T 三个量，平台只有 T",
-          "只需要更多器具，物理模型已经有了",
-          "只需要换一个更快的电脑"
+          "几乎不变",
+          "变为原来的 2 倍",
+          "变为原来的 4 倍"
         ],
-        "answerIndex": 0
+        "answerIndex": 1,
+        "explanation": "由 PV = nRT，n、V 不变时压强与热力学温度 T（而非摄氏温度）严格成正比，T 翻倍则 p 翻倍。"
       },
       "build": {
-        "models": [],
-        "variables": [],
-        "observations": [],
-        "construction": "气体状态参量需要 p、V、T 三个量，平台只有 T。",
+        "models": [
+          "gas_piston"
+        ],
+        "variables": [
+          "气体体积",
+          "热力学温度",
+          "物质的量"
+        ],
+        "observations": [
+          "气体压强 (kPa)",
+          "气体内能 (J)"
+        ],
+        "construction": "放置 1 个理想气体活塞缸（n=1 mol，V=0.024 m³，T=300 K，γ=1.4），依次单变量调节读数。",
         "prompt": "请使用 PhysQuest / Fieldlab 的 MCP 工具，为我实际搭建「气体状态参量」的可编辑实验空间。\n知识点：K-T3-01；领域：热学；学段：高中。\n模型级别：概念示意。\n\n探索目标\n区分气体压强、体积、温度与物质量，并辨认状态变化时保持不变的量。\n\n搭建方案\n用固定长方体围成气缸示意，固定板表示活塞；在 learning 中保存两组 p、V、T、n 题设和单位，移动示意活塞对应比较体积。\n建议器具模型：box、anchor。参数名、单位、范围以 list_instruments 的实际返回值为准；不要发明未支持的类型、连接或物理效果。\n\n可调变量\n• 标注压强\n• 体积\n• 绝对温度\n• 物质量\n\n观测与比较\n• 状态量变化\n• 各量单位及约束\n理论参考：理想气体 pV=nRT\n\n模型边界\n没有气体状态方程求解或活塞受压；几何体积只是比例示意。\n只能搭建明确标为“概念示意”的结构，相关理论量只列公式和推导，不把示意器具读数当成该理论的求解结果。\n\n执行要求\n1. 先调用 get_workspace、list_instruments；需要原始说明可用 get_knowledge_prompt({\"knowledgeId\":\"K-T3-01\"})。\n2. 调用 create_experiment 新建独立空间，标题建议“气体状态参量 · 高中”，默认 2d；原有空间和器具保持不变。设置合理环境和初值。搭建需要承托、落地、反弹或地面摩擦的实验时，主动检查并放置力学地面 floor_slab，开启 collisions，按任务设置重力及接触材质。默认地面顶面 y=0；校准物体初始高度。已有合适地面时复用；自由空间、光路或无接触实验按目标决定。需要观察快速运动时可用 environment.speed 设置慢放，例如 0.25。\n3. 器材外形优先复用内置模型。需要自定义时，在 appearance.parts 中用最少的 box、sphere、cylinder 表现可辨认轮廓，通常 1–3 个，最多 6 个。尺寸用米，尽量沿用器材物理尺寸；省略装饰、纹理和隐藏结构。外形只影响显示，接触范围需要时另设 collider。优先用 design_assembly / design_component 制作可复用器具，并调用 instantiate_design 放入场景；也可用 add_component 和 connect_components 直接组装。连线与 refs 必须引用真实返回的 ID。\n4. 搭建或重新设计实验时，必须调用 create_experiment 或 update_experiment，将研究问题写入 goal，将面向用户的观察指引写入 observation（实验台独立的“实验目标”区）。结合实际配置说明怎么操作或改变什么变量、看哪个物体或仪表、比较什么现象；用“观察是否……”区分预期和实际读数。最终回复也要用一句话告诉用户先观察什么。实际放置至少一个器具；用 update_experiment 写入目标和 learning 中的变量、步骤及模型限制。单次建议 2–8 个部件，不使用任意代码。\n5. 根据本卡的可调变量，调用 set_variable_slider 为主要自变量创建操作滑块。器具参数绑定已放置的 componentId 与真实数值参数键；环境参数省略 componentId。滑块用中文命名，仅绑定当前模型支持的量。\n6. 调用 simulate_experiment 做短时验证（duration 0.1–2 s、sampleRate 5–10），检查读数、初始位置和错误；概念示意仅检查配置，不宣称验证原理论。需要比较时改变一个变量后再计算，保留可操作的最终配置。\n7. 最后列出实际创建的空间、器具、可调参数、观测方法和限制。必须依据成功工具调用说明结果；只写方案不算搭建完成。",
         "stage": "senior",
         "domain": "thermodynamics",
-        "limitations": "没有气体状态方程求解或活塞受压；几何体积只是比例示意。"
+        "limitations": "准静态理想气体模型（PV = nRT），不含范德瓦耳斯修正与活塞惯性振荡。"
       }
     },
     {
       "id": "CH-K-T3-02",
       "labId": "thermal",
       "title": "玻意耳定律",
-      "brief": "这一条平台做不出实验：玻意耳定律需要可压缩的气体和活塞，平台没有气体模型。",
-      "hint": "去看知识卡背面的「模型边界」，那里写了完整的原因。",
+      "brief": "等温条件下压缩或膨胀理想气体活塞缸，验证玻意耳定律 p₁V₁ = p₂V₂ 且内能不变。",
+      "hint": "锁住温度 300 K 与 1 mol，把体积减半与加倍各记录一次，对比 p×V 乘积。",
       "winCondition": {
         "metric": "m",
         "op": "<",
@@ -602,31 +612,39 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "「玻意耳定律」这一条需要什么，平台才有？",
+        "prompt": "保持温度和物质的量不变，把密封气体的体积压缩为原来的一半，气体内能会怎么变？",
         "options": [
-          "玻意耳定律需要可压缩的气体和活塞，平台没有气体模型",
-          "只需要更多器具，物理模型已经有了",
-          "只需要换一个更快的电脑"
+          "增大为原来的 2 倍",
+          "减小为原来的一半",
+          "保持不变（理想气体内能只取决于 n 和 T）"
         ],
-        "answerIndex": 0
+        "answerIndex": 2,
+        "explanation": "压强会翻倍（p₁V₁ = p₂V₂），但理想气体内能 U = nRT/(γ−1) 仅与 n、T 有关，等温压缩时内能不变。"
       },
       "build": {
-        "models": [],
-        "variables": [],
-        "observations": [],
-        "construction": "玻意耳定律需要可压缩的气体和活塞，平台没有气体模型。",
+        "models": [
+          "gas_piston"
+        ],
+        "variables": [
+          "气体体积"
+        ],
+        "observations": [
+          "气体压强 (kPa)",
+          "气体内能 (J)"
+        ],
+        "construction": "放置等温活塞缸（n=1 mol，T=300 K），比较 V=0.012 / 0.024 / 0.048 m³ 时的压强与内能。",
         "prompt": "请使用 PhysQuest / Fieldlab 的 MCP 工具，为我实际搭建「玻意耳定律」的可编辑实验空间。\n知识点：K-T3-02；领域：热学；学段：高中。\n模型级别：概念示意。\n\n探索目标\n在物质量和温度不变时比较压强与体积的反比关系。\n\n搭建方案\n建立气缸与活塞的固定示意结构，标记 V、2V、V/2 三个位置；说明中列出对应理论压强 p、p/2、2p。\n建议器具模型：box、anchor。参数名、单位、范围以 list_instruments 的实际返回值为准；不要发明未支持的类型、连接或物理效果。\n\n可调变量\n• 题设体积\n• 恒定温度\n• 物质量\n\n观测与比较\n• p-V 关系\n• pV 的恒定值\n理论参考：p₁V₁=p₂V₂（等温理想气体）\n\n模型边界\n无气体碰撞统计或真实压力，活塞不会由压强自动驱动。\n只能搭建明确标为“概念示意”的结构，相关理论量只列公式和推导，不把示意器具读数当成该理论的求解结果。\n\n执行要求\n1. 先调用 get_workspace、list_instruments；需要原始说明可用 get_knowledge_prompt({\"knowledgeId\":\"K-T3-02\"})。\n2. 调用 create_experiment 新建独立空间，标题建议“玻意耳定律 · 高中”，默认 2d；原有空间和器具保持不变。设置合理环境和初值。搭建需要承托、落地、反弹或地面摩擦的实验时，主动检查并放置力学地面 floor_slab，开启 collisions，按任务设置重力及接触材质。默认地面顶面 y=0；校准物体初始高度。已有合适地面时复用；自由空间、光路或无接触实验按目标决定。需要观察快速运动时可用 environment.speed 设置慢放，例如 0.25。\n3. 器材外形优先复用内置模型。需要自定义时，在 appearance.parts 中用最少的 box、sphere、cylinder 表现可辨认轮廓，通常 1–3 个，最多 6 个。尺寸用米，尽量沿用器材物理尺寸；省略装饰、纹理和隐藏结构。外形只影响显示，接触范围需要时另设 collider。优先用 design_assembly / design_component 制作可复用器具，并调用 instantiate_design 放入场景；也可用 add_component 和 connect_components 直接组装。连线与 refs 必须引用真实返回的 ID。\n4. 搭建或重新设计实验时，必须调用 create_experiment 或 update_experiment，将研究问题写入 goal，将面向用户的观察指引写入 observation（实验台独立的“实验目标”区）。结合实际配置说明怎么操作或改变什么变量、看哪个物体或仪表、比较什么现象；用“观察是否……”区分预期和实际读数。最终回复也要用一句话告诉用户先观察什么。实际放置至少一个器具；用 update_experiment 写入目标和 learning 中的变量、步骤及模型限制。单次建议 2–8 个部件，不使用任意代码。\n5. 根据本卡的可调变量，调用 set_variable_slider 为主要自变量创建操作滑块。器具参数绑定已放置的 componentId 与真实数值参数键；环境参数省略 componentId。滑块用中文命名，仅绑定当前模型支持的量。\n6. 调用 simulate_experiment 做短时验证（duration 0.1–2 s、sampleRate 5–10），检查读数、初始位置和错误；概念示意仅检查配置，不宣称验证原理论。需要比较时改变一个变量后再计算，保留可操作的最终配置。\n7. 最后列出实际创建的空间、器具、可调参数、观测方法和限制。必须依据成功工具调用说明结果；只写方案不算搭建完成。",
         "stage": "senior",
         "domain": "thermodynamics",
-        "limitations": "无气体碰撞统计或真实压力，活塞不会由压强自动驱动。"
+        "limitations": "等温准静态模型；快速压缩实际会使气体来不及散热而升温。"
       }
     },
     {
       "id": "CH-K-T3-03",
       "labId": "thermal",
       "title": "查理定律",
-      "brief": "这一条平台做不出实验：查理定律同样需要气体。",
-      "hint": "去看知识卡背面的「模型边界」，那里写了完整的原因。",
+      "brief": "等容条件下改变开尔文温度 T，验证查理定律 p₁/T₁ = p₂/T₂，破除直接用摄氏温度取比值的误区。",
+      "hint": "把温度从 300 K（27℃）调到 600 K（327℃），比较压强比是 2 倍还是 327/27 倍。",
       "winCondition": {
         "metric": "m",
         "op": "<",
@@ -641,31 +659,39 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "「查理定律」这一条需要什么，平台才有？",
+        "prompt": "密闭刚性容器里的气体从 27℃（300 K）加热到 54℃（327 K），压强会变为原来的几倍？",
         "options": [
-          "查理定律同样需要气体",
-          "只需要更多器具，物理模型已经有了",
-          "只需要换一个更快的电脑"
+          "2 倍（误用摄氏温度 54/27）",
+          "约 1.09 倍（按开尔文温度 327/300）",
+          "不变"
         ],
-        "answerIndex": 0
+        "answerIndex": 1,
+        "explanation": "等容查理定律必须使用热力学温标 T = t + 273.15 K，因此 327/300 = 1.09，远不是 2 倍。"
       },
       "build": {
-        "models": [],
-        "variables": [],
-        "observations": [],
-        "construction": "查理定律同样需要气体。",
+        "models": [
+          "gas_piston"
+        ],
+        "variables": [
+          "热力学温度"
+        ],
+        "observations": [
+          "气体压强 (kPa)",
+          "气体内能 (J)"
+        ],
+        "construction": "放置等容气缸（n=1 mol，V=0.024 m³），对比 300 K、327 K 与 600 K 读数。",
         "prompt": "请使用 PhysQuest / Fieldlab 的 MCP 工具，为我实际搭建「查理定律」的可编辑实验空间。\n知识点：K-T3-03；领域：热学；学段：高中。\n模型级别：概念示意。\n\n探索目标\n按中文教材常用的等容查理定律，比较绝对温度变化引起的压强变化。\n\n搭建方案\n用固定容器示意恒定体积，把三个固定支点命名为不同开尔文温度状态；说明中给出等容 p/T 对照，并注明英文 Charles law 常指等压 V/T 关系。\n建议器具模型：box、anchor。参数名、单位、范围以 list_instruments 的实际返回值为准；不要发明未支持的类型、连接或物理效果。\n\n可调变量\n• 绝对温度\n• 恒定体积\n• 物质量\n\n观测与比较\n• 理论 p-T 直线\n• 使用摄氏温度直接取比值的错误\n理论参考：p₁/T₁=p₂/T₂（n、V 不变）\n\n模型边界\n无温度或压力求解，必须明确采用等容定义并使用开尔文温标。\n只能搭建明确标为“概念示意”的结构，相关理论量只列公式和推导，不把示意器具读数当成该理论的求解结果。\n\n执行要求\n1. 先调用 get_workspace、list_instruments；需要原始说明可用 get_knowledge_prompt({\"knowledgeId\":\"K-T3-03\"})。\n2. 调用 create_experiment 新建独立空间，标题建议“查理定律 · 高中”，默认 2d；原有空间和器具保持不变。设置合理环境和初值。搭建需要承托、落地、反弹或地面摩擦的实验时，主动检查并放置力学地面 floor_slab，开启 collisions，按任务设置重力及接触材质。默认地面顶面 y=0；校准物体初始高度。已有合适地面时复用；自由空间、光路或无接触实验按目标决定。需要观察快速运动时可用 environment.speed 设置慢放，例如 0.25。\n3. 器材外形优先复用内置模型。需要自定义时，在 appearance.parts 中用最少的 box、sphere、cylinder 表现可辨认轮廓，通常 1–3 个，最多 6 个。尺寸用米，尽量沿用器材物理尺寸；省略装饰、纹理和隐藏结构。外形只影响显示，接触范围需要时另设 collider。优先用 design_assembly / design_component 制作可复用器具，并调用 instantiate_design 放入场景；也可用 add_component 和 connect_components 直接组装。连线与 refs 必须引用真实返回的 ID。\n4. 搭建或重新设计实验时，必须调用 create_experiment 或 update_experiment，将研究问题写入 goal，将面向用户的观察指引写入 observation（实验台独立的“实验目标”区）。结合实际配置说明怎么操作或改变什么变量、看哪个物体或仪表、比较什么现象；用“观察是否……”区分预期和实际读数。最终回复也要用一句话告诉用户先观察什么。实际放置至少一个器具；用 update_experiment 写入目标和 learning 中的变量、步骤及模型限制。单次建议 2–8 个部件，不使用任意代码。\n5. 根据本卡的可调变量，调用 set_variable_slider 为主要自变量创建操作滑块。器具参数绑定已放置的 componentId 与真实数值参数键；环境参数省略 componentId。滑块用中文命名，仅绑定当前模型支持的量。\n6. 调用 simulate_experiment 做短时验证（duration 0.1–2 s、sampleRate 5–10），检查读数、初始位置和错误；概念示意仅检查配置，不宣称验证原理论。需要比较时改变一个变量后再计算，保留可操作的最终配置。\n7. 最后列出实际创建的空间、器具、可调参数、观测方法和限制。必须依据成功工具调用说明结果；只写方案不算搭建完成。",
         "stage": "senior",
         "domain": "thermodynamics",
-        "limitations": "无温度或压力求解，必须明确采用等容定义并使用开尔文温标。"
+        "limitations": "中文教材等容查理定律（p/T=常量），英文 Charles' law 常指等压 V/T。"
       }
     },
     {
       "id": "CH-K-T3-04",
       "labId": "thermal",
       "title": "理想气体状态方程",
-      "brief": "这一条平台做不出实验：理想气体状态方程需要 pV = nRT 全套，只有 T 算不出来。",
-      "hint": "去看知识卡背面的「模型边界」，那里写了完整的原因。",
+      "brief": "联合调节物质的量 n、体积 V、温度 T 与绝热指数 γ，综合检验理想气体状态方程 PV = nRT 与内能公式。",
+      "hint": "试着同时把 n 翻倍、V 翻倍，看压强和内能谁变了、谁没变；再把 γ 从 1.4 调到 1.67。",
       "winCondition": {
         "metric": "m",
         "op": "<",
@@ -680,23 +706,34 @@
       "demoScriptId": "",
       "difficulty": "beginner",
       "prediction": {
-        "prompt": "「理想气体状态方程」这一条需要什么，平台才有？",
+        "prompt": "把气体的物质的量 n 和体积 V 同时翻倍，温度 T 保持不变，压强和内能分别怎么变？",
         "options": [
-          "理想气体状态方程需要 pV = nRT 全套，只有 T 算不出来",
-          "只需要更多器具，物理模型已经有了",
-          "只需要换一个更快的电脑"
+          "压强翻倍，内能不变",
+          "压强不变，内能翻倍",
+          "压强和内能都翻倍"
         ],
-        "answerIndex": 0
+        "answerIndex": 1,
+        "explanation": "p = nRT/V 中 n 与 V 的 2 倍恰好抵消，所以压强不变；但内能 U = nRT/(γ−1) 与 n 成正比，故内能翻倍。"
       },
       "build": {
-        "models": [],
-        "variables": [],
-        "observations": [],
-        "construction": "理想气体状态方程需要 pV = nRT 全套，只有 T 算不出来。",
+        "models": [
+          "gas_piston"
+        ],
+        "variables": [
+          "物质的量",
+          "气体体积",
+          "热力学温度",
+          "绝热指数 γ"
+        ],
+        "observations": [
+          "气体压强 (kPa)",
+          "气体内能 (J)"
+        ],
+        "construction": "放置理想气体实验缸，组合调节 n、V、T 与 γ，核对 PV=nRT 与 U=nRT/(γ−1)。",
         "prompt": "请使用 PhysQuest / Fieldlab 的 MCP 工具，为我实际搭建「理想气体状态方程」的可编辑实验空间。\n知识点：K-T3-04；领域：热学；学段：高中。\n模型级别：概念示意。\n\n探索目标\n检查理想气体状态方程中四个状态量的联合约束。\n\n搭建方案\n以固定容器与活塞表示两种体积，创建可编辑状态标记；在说明中选择三个已知量计算第四个，并列出改变 n 与 T 的两个对照。\n建议器具模型：box、body、anchor。参数名、单位、范围以 list_instruments 的实际返回值为准；不要发明未支持的类型、连接或物理效果。\n\n可调变量\n• 题设 p、V、T、n 中三个量\n• 待求状态量\n\n观测与比较\n• 理论状态一致性\n• 量纲检查\n理论参考：pV=nRT\n\n模型边界\n未实现气体模型，不能用刚体压力或球数直接替代真实摩尔数；低温高压的非理想效应未包含。\n只能搭建明确标为“概念示意”的结构，相关理论量只列公式和推导，不把示意器具读数当成该理论的求解结果。\n\n执行要求\n1. 先调用 get_workspace、list_instruments；需要原始说明可用 get_knowledge_prompt({\"knowledgeId\":\"K-T3-04\"})。\n2. 调用 create_experiment 新建独立空间，标题建议“理想气体状态方程 · 高中”，默认 2d；原有空间和器具保持不变。设置合理环境和初值。搭建需要承托、落地、反弹或地面摩擦的实验时，主动检查并放置力学地面 floor_slab，开启 collisions，按任务设置重力及接触材质。默认地面顶面 y=0；校准物体初始高度。已有合适地面时复用；自由空间、光路或无接触实验按目标决定。需要观察快速运动时可用 environment.speed 设置慢放，例如 0.25。\n3. 器材外形优先复用内置模型。需要自定义时，在 appearance.parts 中用最少的 box、sphere、cylinder 表现可辨认轮廓，通常 1–3 个，最多 6 个。尺寸用米，尽量沿用器材物理尺寸；省略装饰、纹理和隐藏结构。外形只影响显示，接触范围需要时另设 collider。优先用 design_assembly / design_component 制作可复用器具，并调用 instantiate_design 放入场景；也可用 add_component 和 connect_components 直接组装。连线与 refs 必须引用真实返回的 ID。\n4. 搭建或重新设计实验时，必须调用 create_experiment 或 update_experiment，将研究问题写入 goal，将面向用户的观察指引写入 observation（实验台独立的“实验目标”区）。结合实际配置说明怎么操作或改变什么变量、看哪个物体或仪表、比较什么现象；用“观察是否……”区分预期和实际读数。最终回复也要用一句话告诉用户先观察什么。实际放置至少一个器具；用 update_experiment 写入目标和 learning 中的变量、步骤及模型限制。单次建议 2–8 个部件，不使用任意代码。\n5. 根据本卡的可调变量，调用 set_variable_slider 为主要自变量创建操作滑块。器具参数绑定已放置的 componentId 与真实数值参数键；环境参数省略 componentId。滑块用中文命名，仅绑定当前模型支持的量。\n6. 调用 simulate_experiment 做短时验证（duration 0.1–2 s、sampleRate 5–10），检查读数、初始位置和错误；概念示意仅检查配置，不宣称验证原理论。需要比较时改变一个变量后再计算，保留可操作的最终配置。\n7. 最后列出实际创建的空间、器具、可调参数、观测方法和限制。必须依据成功工具调用说明结果；只写方案不算搭建完成。",
         "stage": "senior",
         "domain": "thermodynamics",
-        "limitations": "未实现气体模型，不能用刚体压力或球数直接替代真实摩尔数；低温高压的非理想效应未包含。"
+        "limitations": "理想气体低密度高温近似，不含低温液化与高压分子间引力效应。"
       }
     },
     {

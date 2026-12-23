@@ -1,0 +1,51 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "理想气体状态方程",
+    "description": "综合改变物质的量 n、体积 V、温度 T 与绝热指数 γ，检验 pV = nRT 与内能 U = nRT/(γ−1)。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-t3-04",
+    "title": "理想气体状态方程",
+    "goal": "用真实理想气体模型联合检验 pV = nRT 与内能 U = nRT/(γ−1)，验证单原子（γ=1.67）与双原子（γ=1.40）气体的内能差异。",
+    "observation": "先保持 n=1、T=300 K、V=0.024 m³，记录压强与内能；再同时把 n 翻倍、V 翻倍，观察压强是否不变而内能翻倍；最后把 γ 改到 1.67 观察压强不变而内能下降。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 0,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false,
+      "temperature": 27
+    },
+    "components": [
+      {
+        "id": "piston-1",
+        "kind": "gas_piston",
+        "name": "理想气体实验缸",
+        "position": [0, 1, 0],
+        "params": {
+          "moles": 1,
+          "volume": 0.024,
+          "temperature": 300,
+          "gamma": 1.4
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "thermal",
+      "challengeId": "CH-K-T3-04",
+      "knowledgeIds": ["K-T3-04"],
+      "variables": ["物质的量", "气体体积", "热力学温度", "绝热指数 γ"],
+      "steps": ["气体压强", "气体内能"],
+      "limitations": "理想气体近似仅适用于低密度、高温条件，不包含低温液化或高压非理想效应。"
+    }
+  }
+}

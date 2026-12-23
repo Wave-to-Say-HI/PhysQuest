@@ -1,0 +1,51 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "气体状态参量",
+    "description": "用理想气体活塞缸（PV = nRT）直观调控物质的量 n、体积 V 与热力学温度 T，实时读取压强与内能。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-t3-01",
+    "title": "气体状态参量",
+    "goal": "区分理想气体的压强 p、体积 V、热力学温度 T 与物质的量 n，观察单一参量变化时压强与内能如何响应。",
+    "observation": "依次单独调整「气体体积」「热力学温度」「物质的量」，记录并比较压强（kPa）与气体内能（J）的变化方向。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 0,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false,
+      "temperature": 27
+    },
+    "components": [
+      {
+        "id": "piston-1",
+        "kind": "gas_piston",
+        "name": "理想气体活塞缸",
+        "position": [0, 1, 0],
+        "params": {
+          "moles": 1,
+          "volume": 0.024,
+          "temperature": 300,
+          "gamma": 1.4
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "thermal",
+      "challengeId": "CH-K-T3-01",
+      "knowledgeIds": ["K-T3-01"],
+      "variables": ["气体体积", "热力学温度", "物质的量"],
+      "steps": ["气体压强", "气体内能"],
+      "limitations": "理想气体准静态模型（PV = nRT），不含范德瓦耳斯分子体积/引力修正及活塞惯性振荡。"
+    }
+  }
+}

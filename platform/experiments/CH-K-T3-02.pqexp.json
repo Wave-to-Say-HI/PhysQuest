@@ -1,0 +1,51 @@
+{
+  "format": "physquest.experiment",
+  "version": 1,
+  "metadata": {
+    "title": "玻意耳定律",
+    "description": "保持温度 T 与物质的量 n 恒定，压缩或膨胀理想气体活塞缸，验证 p·V = 常量。"
+  },
+  "experiment": {
+    "id": "exp-ch-k-t3-02",
+    "title": "玻意耳定律",
+    "goal": "在等温、等摩尔条件下验证气体压强与体积成反比（p₁V₁ = p₂V₂），同时确认气体内能保持不变。",
+    "observation": "保持温度 300 K、物质的量 1 mol 不变，把体积从 0.024 m³ 分别调为 0.012 m³ 和 0.048 m³，观察压强是否变为 2 倍和 1/2，内能是否不变。",
+    "mode": "2d",
+    "environment": {
+      "gravity": 0,
+      "damping": 0,
+      "speed": 1,
+      "collisions": false,
+      "temperature": 27
+    },
+    "components": [
+      {
+        "id": "piston-1",
+        "kind": "gas_piston",
+        "name": "等温活塞缸",
+        "position": [0, 1, 0],
+        "params": {
+          "moles": 1,
+          "volume": 0.024,
+          "temperature": 300,
+          "gamma": 1.4
+        },
+        "refs": {},
+        "fixed": true
+      }
+    ],
+    "connections": [],
+    "control": {
+      "running": false,
+      "reset": 0
+    },
+    "learning": {
+      "labId": "thermal",
+      "challengeId": "CH-K-T3-02",
+      "knowledgeIds": ["K-T3-02"],
+      "variables": ["气体体积"],
+      "steps": ["气体压强", "气体内能"],
+      "limitations": "等温准静态理想气体模型，压缩过快时真实气体会出现升温偏离。"
+    }
+  }
+}
