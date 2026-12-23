@@ -735,6 +735,9 @@ export default function App() {
               /* 没有实验文件的关（热学那 17 条做不出来的）：不传 loadExperiment，
                  让工作台开一个空场景，而不是去请求一个不存在的文件报错 */
               loadExperiment={noExperiment ? undefined : challenge?.id}
+              fallbackFormulaKnowledgeIds={
+                noExperiment && challenge ? challenge.knowledgeIds : undefined
+              }
               phaseLabel={
                 challenge ? (prediction === null ? '还没预测' : '探索中') : undefined
               }

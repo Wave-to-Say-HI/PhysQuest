@@ -252,6 +252,11 @@ export default function KnowledgeCard({
             <button className="btn-ghost btn-small" onClick={() => setIsBack(true)}>
               翻到背面：怎么搭 →
             </button>
+            {labEntry && (
+              <button className="btn-primary btn-small" onClick={() => setShowLab(true)}>
+                公式试算 →
+              </button>
+            )}
           </div>
         </>
       ) : (

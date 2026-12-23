@@ -6312,3 +6312,117 @@ button:focus:not(:focus-visible) {
   padding: 10px 12px;
   border-radius: 6px;
 }
+
+/* ---------- 2.7 公式实验室入口显性化、A/B 对照与趋势曲线 ---------- */
+.ib-fallback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.ib-fallback-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fl-out-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fl-baseline-btns {
+  display: flex;
+  gap: 6px;
+}
+.fl-baseline-bar {
+  font-size: 12px;
+  color: var(--label-2);
+  background: var(--surface-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-ctrl);
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+.fl-compare-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+  color: var(--label-2);
+}
+.fl-compare-row b {
+  color: var(--accent);
+}
+.fl-trend {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctrl);
+  background: var(--surface-2);
+}
+.fl-trend-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.fl-trend-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.fl-trend-controls label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fl-trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.fl-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.fl-zero-line {
+  stroke: var(--label-4);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.fl-cursor-line {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+.fl-curve-line {
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.fl-cursor-dot {
+  fill: var(--accent);
+  stroke: var(--surface-1, #fff);
+  stroke-width: 1.5;
+}
+.fl-tick {
+  fill: var(--label-3);
+  font-size: 10px;
+}

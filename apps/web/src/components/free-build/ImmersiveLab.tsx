@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import FormulaLab from '../formula-lab/FormulaLab';
+import { hasLab } from '../formula-lab/labData';
 
 /**
  * 全屏实验工作台（iframe 封装）
@@ -63,6 +66,8 @@ interface Props {
   captureCount?: number;
   /** 点击「我满意了」：若工作台就绪且有实验，先自动采一组最新快照再弹出满意度闸门 */
   onSatisfied?: (snapshot: CaptureSnapshot | null) => void;
+  /** 本关暂无实时实验文件时，可直接在顶部打开对应知识点的公式实验室 */
+  fallbackFormulaKnowledgeIds?: string[];
   /** 顶栏右侧的主按钮 */
   primaryAction?: { label: string; onClick: () => void } | null;
 }
@@ -85,6 +90,7 @@ export default function ImmersiveLab({
   predictionText,
   captureCount = 0,
   onSatisfied,
+  fallbackFormulaKnowledgeIds,
   primaryAction,
 }: Props) {
   const [ready, setReady] = useState(false);
@@ -92,6 +98,11 @@ export default function ImmersiveLab({
   const [loadError, setLoadError] = useState('');
   const [capturing, setCapturing] = useState(false);
   const [barOpen, setBarOpen] = useState(true);
+  const [activeFormulaId, setActiveFormulaId] = useState<string | null>(null);
+  const fallbackLabIds = useMemo(
+    () => (fallbackFormulaKnowledgeIds ?? []).filter((id) => hasLab(id)),
+    [fallbackFormulaKnowledgeIds],
+  );
 
   const frame = useRef<HTMLIFrameElement>(null);
   const sentBuild = useRef<Props['buildRequest']>(null);
@@ -329,6 +340,23 @@ export default function ImmersiveLab({
         </div>
       </header>
 
+      {fallbackLabIds.length > 0 && (
+        <div className="ib-fallback-banner" role="note">
+          <span>该关暂无实时物理器材，可用公式实验室直接调参、做 A/B 对照并观察趋势曲线：</span>
+          <div className="ib-fallback-actions">
+            {fallbackLabIds.map((kid) => (
+              <button
+                key={kid}
+                className="ib-btn primary"
+                onClick={() => setActiveFormulaId(kid)}
+              >
+                公式试算（{kid}）
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* ===== 工作台 ===== */}
       <div className="immersive-body">
         {!ready && (
@@ -371,6 +399,25 @@ export default function ImmersiveLab({
           onLoad={() => send('hello')}
         />
       </div>
+
+      {activeFormulaId &&
+        createPortal(
+          <div
+            className="overlay"
+            onClick={(e) => {
+              e.stopPropagation();
+              setActiveFormulaId(null);
+            }}
+          >
+            <div className="modal formula-lab-modal" onClick={(e) => e.stopPropagation()}>
+              <FormulaLab
+                knowledgeId={activeFormulaId}
+                onClose={() => setActiveFormulaId(null)}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

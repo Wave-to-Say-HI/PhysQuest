@@ -9,6 +9,7 @@ import {
 } from '../../data/content';
 import { LABS } from '../../labs/registry';
 import KnowledgeCard, { STAGE_LABEL, type CardData } from '../knowledge-cards/KnowledgeCard';
+import { hasLab } from '../formula-lab/labData';
 import PLATFORM_MAP from '@knowledge/PLATFORM-MAP.json';
 
 interface Props {
@@ -46,6 +47,7 @@ export default function KnowledgeMap({ stage, onOpenModule, onOpenKnowledge, onB
   const [domain, setDomain] = useState('all');
   const [support, setSupport] = useState('all');
   const [onlyReady, setOnlyReady] = useState(false);
+  const [onlyFormulaLab, setOnlyFormulaLab] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
 
   const disciplines = PLATFORM_MAP.disciplines as Array<{
@@ -80,6 +82,7 @@ export default function KnowledgeMap({ stage, onOpenModule, onOpenKnowledge, onB
       if (domain !== 'all' && c.domain !== domain) return false;
       if (support !== 'all' && c.support !== support) return false;
       if (onlyReady && c.support !== 'direct') return false;
+      if (onlyFormulaLab && !hasLab(c.id)) return false;
       if (!kw) return true;
       return (
         c.id.toLowerCase().includes(kw) ||
@@ -88,14 +91,19 @@ export default function KnowledgeMap({ stage, onOpenModule, onOpenKnowledge, onB
         c.analogy.toLowerCase().includes(kw)
       );
     });
-  }, [q, domain, support, onlyReady]);
+  }, [q, domain, support, onlyReady, onlyFormulaLab]);
 
   const orderedStages = useMemo(
     () => (stage ? [stage, ...STAGE_ORDER.filter((s) => s !== stage)] : STAGE_ORDER),
     [stage],
   );
   const expandAllStages =
-    Boolean(q.trim()) || domain !== 'all' || support !== 'all' || onlyReady || !stage;
+    Boolean(q.trim()) ||
+    domain !== 'all' ||
+    support !== 'all' ||
+    onlyReady ||
+    onlyFormulaLab ||
+    !stage;
 
   const detail = detailId ? (ALL_CARDS.find((k) => k.id === detailId) as CardData | undefined) : null;
   const detailPrompt = detailId ? promptById(detailId) : null;
@@ -252,6 +260,13 @@ export default function KnowledgeMap({ stage, onOpenModule, onOpenKnowledge, onB
               onClick={() => setOnlyReady(!onlyReady)}
             >
               只看能计算的
+            </button>
+            <button
+              className={onlyFormulaLab ? 'btn-primary btn-small' : 'btn-ghost btn-small'}
+              onClick={() => setOnlyFormulaLab(!onlyFormulaLab)}
+              title="筛出配有交互式公式实验室的知识点"
+            >
+              有公式实验室
             </button>
             <span className="map-count">
               {filtered.length} / {ALL_CARDS.length} 张
