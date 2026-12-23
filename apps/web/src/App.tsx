@@ -62,7 +62,7 @@ const AITutor = lazy(() => import('./components/ai-tutor/AITutor'));
 const AISettings = lazy(() => import('./components/ai-tutor/AISettings'));
 const HelpGuide = lazy(() => import('./components/common/HelpGuide'));
 
-type View = 'map' | 'hub' | 'lab' | 'quiz-bank' | 'report';
+type View = 'map' | 'hub' | 'lab' | 'quiz-bank' | 'report' | 'teacher';
 type Phase = 'predict' | 'explore' | 'gate' | 'quiz' | 'quizResult' | 'done';
 
 const LAB_KEY = 'physquest.currentLab.v1';
@@ -135,7 +135,7 @@ export default function App() {
   const [view, setView] = useState<View>(() => {
     const v = DEEP.view as string | null;
     if (v === 'cards') return 'map'; // 知识卡已并入知识地图
-    if (v === 'map' || v === 'hub' || v === 'lab' || v === 'quiz-bank' || v === 'report') {
+    if (v === 'map' || v === 'hub' || v === 'lab' || v === 'quiz-bank' || v === 'report' || v === 'teacher') {
       return v as View;
     }
     if (DEEP.challenge) return 'lab';
@@ -532,6 +532,13 @@ export default function App() {
               <button className={view === 'report' ? 'active' : ''} onClick={() => setView('report')}>
                 我的报告
               </button>
+              <button
+                className={view === 'teacher' ? 'active' : ''}
+                onClick={() => setView('teacher')}
+                title="教师端：批量汇总全班 JSON 与课堂大屏讲评"
+              >
+                教师汇总
+              </button>
 
               <button
                 className="nav-icon"
@@ -749,6 +756,19 @@ export default function App() {
               }}
             />
           </Suspense>
+        )}
+
+        {view === 'teacher' && (
+          <>
+            <div className="hub-head" style={{ paddingBottom: 18 }}>
+              <span className="eyebrow">Classroom Summary</span>
+              <h2>教师端 · 课堂学情汇总</h2>
+              <p>零后端全班 JSON 汇总、防重名覆盖、先猜分布柱图与大屏匿名反思墙（也可通过 <code>?view=teacher</code> 直达）。</p>
+            </div>
+            <Suspense fallback={<div className="empty">正在加载教师端汇总…</div>}>
+              <TeacherSummaryPanel onToast={setToast} />
+            </Suspense>
+          </>
         )}
 
         {view === 'report' && learner.runs.length === 0 && (

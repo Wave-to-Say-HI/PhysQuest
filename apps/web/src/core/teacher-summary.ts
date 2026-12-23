@@ -18,8 +18,10 @@ export interface MisconceptionMeta {
 }
 
 export interface StudentSubmission {
-  /** 文件名（去掉 .json 后缀作为匿名/学生标识） */
+  /** 文件名（去掉 .json 后缀作为匿名/学生标识；同名不同内容自动加序号区分） */
   name: string;
+  /** 内容指纹（用于防重名文件互相覆盖，同时去重同一份文件的重复拖入） */
+  fingerprint: string;
   learner: LearnerState;
 }
 
@@ -59,11 +61,54 @@ const emptyLearner = (): LearnerState => ({
   misconceptions: {},
 });
 
+function contentFingerprint(text: string): string {
+  // FNV-1a 32-bit hex (zero deps, deterministic)
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(16).padStart(8, '0')}-${text.length}`;
+}
+
 /** 解析单份学生导出的 .json 文件，复用 persistence.ts 的全 5 模块校验 */
 export function parseStudentFile(fileName: string, text: string): StudentSubmission {
   const { learner } = previewImport(text, emptyLearner());
   const cleanName = fileName.replace(/\.json$/i, '').trim() || '未命名学生';
-  return { name: cleanName, learner };
+  return { name: cleanName, fingerprint: contentFingerprint(text.trim()), learner };
+}
+
+/** 合并多份学生记录：按内容指纹去重（同一文件重复拖入不重复计数），同名不同内容自动加 #2/#3 不覆盖 */
+export function mergeStudentSubmissions(
+  prev: StudentSubmission[],
+  incoming: StudentSubmission[],
+): { merged: StudentSubmission[]; added: number; deduped: number; renamed: number } {
+  const seenFp = new Set(prev.map((s) => s.fingerprint));
+  const usedNames = new Set(prev.map((s) => s.name));
+  const next = [...prev];
+  let added = 0;
+  let deduped = 0;
+  let renamed = 0;
+
+  for (const s of incoming) {
+    if (seenFp.has(s.fingerprint)) {
+      deduped += 1;
+      continue;
+    }
+    let name = s.name;
+    if (usedNames.has(name)) {
+      let idx = 2;
+      while (usedNames.has(`${s.name} #${idx}`)) idx += 1;
+      name = `${s.name} #${idx}`;
+      renamed += 1;
+    }
+    seenFp.add(s.fingerprint);
+    usedNames.add(name);
+    next.push({ ...s, name });
+    added += 1;
+  }
+
+  return { merged: next, added, deduped, renamed };
 }
 
 /** 聚合多份学生学习记录，生成全班课堂讲评数据（纯函数、零后端） */
@@ -73,7 +118,9 @@ export function aggregateClassroom(
     challenges: ChallengeMeta[];
     misconceptions: MisconceptionMeta[];
   },
+  options?: { challengeFilter?: string },
 ): ClassroomSummary {
+  const chFilter = options?.challengeFilter?.trim() || '';
   const chMap = new Map(catalog.challenges.map((c) => [c.id, c]));
   const misMap = new Map(catalog.misconceptions.map((m) => [m.id, m]));
 
@@ -86,10 +133,15 @@ export function aggregateClassroom(
   const reflections: ClassroomSummary['reflections'] = [];
 
   for (const s of students) {
-    totalRuns += s.learner.runs.length;
-    totalCompleted += Object.values(s.learner.completed).filter(Boolean).length;
+    const runs = chFilter ? s.learner.runs.filter((r) => r.challengeId === chFilter) : s.learner.runs;
+    totalRuns += runs.length;
+    totalCompleted += chFilter
+      ? (s.learner.completed[chFilter] ? 1 : 0)
+      : Object.values(s.learner.completed).filter(Boolean).length;
 
-    const studentRefls = Object.entries(s.learner.reflections).filter(([, r]) => r.text.trim().length > 0);
+    const studentRefls = Object.entries(s.learner.reflections).filter(
+      ([cid, r]) => (!chFilter || cid === chFilter) && r.text.trim().length > 0,
+    );
     if (studentRefls.length > 0) reflectionCount += 1;
     for (const [cid, r] of studentRefls) {
       reflections.push({
@@ -109,6 +161,7 @@ export function aggregateClassroom(
     }
 
     for (const [cid, pred] of Object.entries(s.learner.predictions)) {
+      if (chFilter && cid !== chFilter) continue;
       const bucket = predAgg.get(cid) ?? new Map<number, number>();
       bucket.set(pred.chosenIndex, (bucket.get(pred.chosenIndex) ?? 0) + 1);
       predAgg.set(cid, bucket);
@@ -223,4 +276,33 @@ export function buildClassroomMarkdown(summary: ClassroomSummary): string {
   }
 
   return lines.join('\n');
+}
+
+function csvCell(v: string | number): string {
+  const s = String(v ?? '');
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** 导出全班完成明细 CSV（UTF-8 BOM，Excel 双击不乱码） */
+export function buildClassroomCsv(students: StudentSubmission[], challengeFilter = ''): string {
+  const rows: string[] = [
+    ['学生标识', '学段', '完成关卡数', '锁定参数次数', '反思条数', '命中误区数', '先猜次数'].map(csvCell).join(','),
+  ];
+  for (const s of students) {
+    const completed = challengeFilter
+      ? (s.learner.completed[challengeFilter] ? 1 : 0)
+      : Object.values(s.learner.completed).filter(Boolean).length;
+    const runs = challengeFilter
+      ? s.learner.runs.filter((r) => r.challengeId === challengeFilter).length
+      : s.learner.runs.length;
+    const refls = Object.entries(s.learner.reflections).filter(
+      ([cid, r]) => (!challengeFilter || cid === challengeFilter) && r.text.trim().length > 0,
+    ).length;
+    const miscs = Object.values(s.learner.misconceptions).filter((n) => n > 0).length;
+    const preds = challengeFilter
+      ? (s.learner.predictions[challengeFilter] ? 1 : 0)
+      : Object.keys(s.learner.predictions).length;
+    rows.push([s.name, s.learner.stage, completed, runs, refls, miscs, preds].map(csvCell).join(','));
+  }
+  return '\uFEFF' + rows.join('\n');
 }

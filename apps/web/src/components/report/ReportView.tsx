@@ -418,9 +418,11 @@ interface BackupProps {
   onToast: (msg: string) => void;
 }
 
-/** 带日期戳的文件名，例如 physquest-learner-2026-11-22.json */
-function exportFileName(): string {
-  return `physquest-learner-${new Date().toISOString().slice(0, 10)}.json`;
+/** 带日期戳和可选学生代号的文件名，避免全班 40 人导出重名覆盖 */
+function exportFileName(label = ''): string {
+  const safe = label.trim().replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 24);
+  const date = new Date().toISOString().slice(0, 10);
+  return safe ? `physquest-${safe}-${date}.json` : `physquest-learner-${date}.json`;
 }
 
 function triggerDownload(text: string, name: string) {
@@ -450,14 +452,25 @@ function challengeLabel(id: string): string {
  */
 export function LearnerBackupPanel({ learner, onImported, onToast }: BackupProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [label, setLabel] = useState(() => {
+    try {
+      return localStorage.getItem('physquest.exportLabel.v1') ?? '';
+    } catch {
+      return '';
+    }
+  });
   /** 待确认的导入：只有真的会覆盖反思时才弹层，不覆盖就直接导 */
   const [pending, setPending] = useState<{ text: string; summary: LearnerImportSummary } | null>(
     null,
   );
 
   const doExport = () => {
-    triggerDownload(exportLearner(learner), exportFileName());
-    onToast(`学习记录已导出：${exportFileName()}`);
+    try {
+      if (label.trim()) localStorage.setItem('physquest.exportLabel.v1', label.trim());
+    } catch { /* ignore */ }
+    const name = exportFileName(label);
+    triggerDownload(exportLearner(learner), name);
+    onToast(`学习记录已导出：${name}`);
   };
 
   /**
@@ -502,9 +515,17 @@ export function LearnerBackupPanel({ learner, onImported, onToast }: BackupProps
       <div className="panel">
         <h4>备份与迁移</h4>
         <p style={{ fontSize: 13, color: 'var(--label-2)', marginBottom: 10 }}>
-          学习记录只存在这台电脑的浏览器里。换电脑、换浏览器、清缓存之前，先导出一份带过去。
+          学习记录只存在这台电脑的浏览器里。换电脑、换浏览器或交给老师汇总前，先导出一份带走。
         </p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="可选：姓名/学号/代号（仅用于文件名）"
+            aria-label="导出文件代号"
+            style={{ fontSize: 12.5, padding: '6px 9px', borderRadius: 6, minWidth: 210 }}
+          />
           <button className="btn-primary btn-small" onClick={doExport}>
             导出学习记录
           </button>
