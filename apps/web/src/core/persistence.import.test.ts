@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { exportLearner, previewImport } from './persistence';
+import {
+  exportLearner,
+  mergeLearner,
+  previewImport,
+  recordQuizAnswers,
+  summarizeQuizHistory,
+} from './persistence';
 import type { LearnerState, LockedRun } from './contracts';
 
 const emptyState = (): LearnerState => ({
@@ -143,5 +149,47 @@ describe('全模块学习记录导出与导入', () => {
       },
     });
     expect(() => previewImport(badReadings, emptyState())).toThrow(/readings\[0\]/);
+  });
+
+  it('题库作答持久化：仅答错时记入误区，并兼容旧版无 quizHistory 的导入与合并', () => {
+    let state = emptyState();
+    state = recordQuizAnswers(state, [
+      { questionId: 'Q-O2-1', correct: true, misconceptionId: 'MIS-O2-04', at: 1000 },
+      { questionId: 'Q-O2-2', correct: false, misconceptionId: 'MIS-O2-04', at: 2000 },
+    ]);
+    expect(state.misconceptions['MIS-O2-04']).toBe(1);
+    expect(summarizeQuizHistory(state)).toEqual({
+      answered: 2,
+      correct: 1,
+      wrongIds: ['Q-O2-2'],
+    });
+
+    const exported = exportLearner(state);
+    const { learner: imported } = previewImport(exported, emptyState());
+    expect(imported.quizHistory?.['Q-O2-2']).toMatchObject({
+      correct: false,
+      at: 2000,
+      misconceptionId: 'MIS-O2-04',
+    });
+
+    // 兼容旧版 JSON（无 quizHistory 字段）
+    const legacy = JSON.stringify({
+      format: 'physquest.learner',
+      version: 1,
+      learner: emptyState(),
+    });
+    const { learner: legacyParsed } = previewImport(legacy, emptyState());
+    expect(legacyParsed.quizHistory).toBeUndefined();
+
+    // 合并时同一题目取时间戳更新的那条
+    const newer = mergeLearner(state, {
+      ...emptyState(),
+      quizHistory: {
+        'Q-O2-2': { correct: true, at: 5000, misconceptionId: 'MIS-O2-04' },
+        'Q-O2-1': { correct: false, at: 500 },
+      },
+    }).learner;
+    expect(newer.quizHistory?.['Q-O2-2'].correct).toBe(true);
+    expect(newer.quizHistory?.['Q-O2-1'].correct).toBe(true);
   });
 });

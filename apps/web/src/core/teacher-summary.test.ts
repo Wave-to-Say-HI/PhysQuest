@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { exportLearner } from './persistence';
 import {
   aggregateClassroom,
+  buildClassroomCsv,
   buildClassroomMarkdown,
+  mergeStudentSubmissions,
   parseStudentFile,
   type ChallengeMeta,
   type MisconceptionMeta,
@@ -92,5 +94,62 @@ describe('教师端全班学情聚合', () => {
     expect(md).toContain('遮住透镜一半，像少一半');
     expect(md).toContain('猜错率 100%');
     expect(md).toContain('张三');
+  });
+
+  it('防重名覆盖、指纹去重、按关卡筛选、CSV 导出与题库平均正确率', () => {
+    const rawA = exportLearner(
+      makeLearner({
+        completed: { 'CH-O2-01': true },
+        quizHistory: {
+          'Q-1': { correct: true, at: 10 },
+          'Q-2': { correct: false, at: 20, misconceptionId: 'MIS-O2-04' },
+        },
+        reflections: { 'CH-O2-01': { text: '第一份反思', updatedAt: 1 } },
+      }),
+    );
+    const rawB = exportLearner(
+      makeLearner({
+        completed: { 'CH-K-E2-01': true },
+        quizHistory: {
+          'Q-1': { correct: true, at: 30 },
+          'Q-2': { correct: true, at: 40 },
+        },
+        reflections: { 'CH-K-E2-01': { text: '第二份反思,含逗号', updatedAt: 2 } },
+      }),
+    );
+
+    const a1 = parseStudentFile('小明.json', rawA);
+    const aDup = parseStudentFile('小明-重传.json', rawA);
+    const aSameName = parseStudentFile('小明.json', rawB);
+
+    const res1 = mergeStudentSubmissions([], [a1, aDup, aSameName]);
+    expect(res1.added).toBe(2);
+    expect(res1.deduped).toBe(1);
+    expect(res1.renamed).toBe(1);
+    expect(res1.merged.map((s) => s.name)).toEqual(['小明', '小明 #2']);
+
+    const fullSummary = aggregateClassroom(res1.merged, {
+      challenges: CHALLENGES,
+      misconceptions: MISCONCEPTIONS,
+    });
+    expect(fullSummary.quizStudentCount).toBe(2);
+    expect(fullSummary.avgQuizAccuracy).toBe(75); // (50% + 100%) / 2
+
+    const filtered = aggregateClassroom(
+      res1.merged,
+      {
+        challenges: CHALLENGES,
+        misconceptions: MISCONCEPTIONS,
+      },
+      { challengeFilter: 'CH-O2-01' },
+    );
+    expect(filtered.reflections).toHaveLength(1);
+    expect(filtered.reflections[0].challengeId).toBe('CH-O2-01');
+
+    const csv = buildClassroomCsv(res1.merged, 'CH-K-E2-01');
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('小明 #2');
+    expect(csv).toContain('小明,junior,0,0,0,0,0');
+    expect(csv).toContain('小明 #2,junior,1,0,1,0,0');
   });
 });
