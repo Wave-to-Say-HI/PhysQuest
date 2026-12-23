@@ -10,8 +10,10 @@ import {
   hitMisconception,
   loadLearner,
   pushRun,
+  recordQuizAnswers,
   setPrediction as persistPrediction,
   setReflection as persistReflection,
+  summarizeQuizHistory,
   weakMisconceptions,
   resetEverything,
   resetProgress,
@@ -203,7 +205,7 @@ export default function App() {
     answered: number;
     correct: number;
     wrongIds: string[];
-  } | null>(null);
+  } | null>(() => summarizeQuizHistory(learner));
   /** 第一次进入时是否显示提示条 */
   const [firstVisit, setFirstVisit] = useState(() => {
     try {
@@ -456,6 +458,7 @@ export default function App() {
   const handleImported = useCallback(
     (next: LearnerState) => {
       setLearner(next);
+      setQuizCompleted(summarizeQuizHistory(next));
       if (challenge) setReflectionDraft(next.reflections[challenge.id]?.text ?? '');
     },
     [challenge],
@@ -464,7 +467,15 @@ export default function App() {
   const confirmPrediction = (chosen: number) => {
     if (!challenge) return;
     setPrediction(chosen);
-    setLearner((s) => persistPrediction(s, challenge.id, chosen));
+    setLearner((s) => {
+      let next = persistPrediction(s, challenge.id, chosen);
+      if (challenge.prediction && chosen !== challenge.prediction.answerIndex) {
+        challenge.misconceptionIds.forEach((id) => {
+          next = hitMisconception(next, id);
+        });
+      }
+      return next;
+    });
     setPhase('explore');
   };
 
@@ -487,17 +498,7 @@ export default function App() {
       fallbackMetrics: metrics,
     });
     setLocked(run);
-    setLearner((s) => {
-      let next = pushRun(s, run);
-      const guessedWrong =
-        predRecord !== null && predRecord.chosenIndex !== challenge.prediction.answerIndex;
-      if (guessedWrong || predRecord === null) {
-        challenge.misconceptionIds.forEach((id) => {
-          next = hitMisconception(next, id);
-        });
-      }
-      return next;
-    });
+    setLearner((s) => pushRun(s, run));
     // 锁定后不强制做题，回到实验台并弹一条非阻断建议条
     setPhase('explore');
     setLockedNotice(true);
@@ -749,6 +750,8 @@ export default function App() {
           <Suspense fallback={<div className="empty">正在加载题库…</div>}>
             <QuizPicker
               focusKnowledgeIds={challenge?.knowledgeIds}
+              defaultStage={learner.stage}
+              quizHistory={learner.quizHistory}
               previous={quizCompleted}
               onBack={() => setView('map')}
               onStart={(ids) => {
@@ -769,7 +772,9 @@ export default function App() {
               knowledgeIds={quizPicked}
               onBack={() => setQuizStage('pick')}
               onDone={(r) => {
-                setQuizCompleted(r);
+                const next = recordQuizAnswers(learner, r.details);
+                setLearner(next);
+                setQuizCompleted(summarizeQuizHistory(next) ?? r);
                 setQuizStage('pick');
                 setView('report');
               }}
@@ -990,6 +995,7 @@ export default function App() {
           }}
           onResetProgress={() => {
             setLearner(resetProgress());
+            setQuizCompleted(null);
             setChallenge(null);
             setPrediction(null);
             setLocked(null);
@@ -1006,6 +1012,7 @@ export default function App() {
           }}
           onResetEverything={() => {
             setLearner(resetEverything());
+            setQuizCompleted(null);
             setLabId(null);
             setChallenge(null);
             setPrediction(null);

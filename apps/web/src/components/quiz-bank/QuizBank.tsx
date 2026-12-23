@@ -2,8 +2,19 @@ import { useMemo, useState } from 'react';
 import { ALL_CARDS, promptById } from '../../data/content';
 import { BANK, bankForKnowledge, bankStats, type QuizLevel } from '../../data/question-bank';
 
+export interface QuizAnswerDetail {
+  questionId: string;
+  correct: boolean;
+  misconceptionId?: string;
+}
+
 interface Props {
-  onDone: (result: { answered: number; correct: number; wrongIds: string[] }) => void;
+  onDone: (result: {
+    answered: number;
+    correct: number;
+    wrongIds: string[];
+    details: QuizAnswerDetail[];
+  }) => void;
   onBack: () => void;
   /** 学生挑好的知识点（从选题页传进来） */
   knowledgeIds: string[];
@@ -134,7 +145,17 @@ export default function QuizBank({ onDone, onBack, knowledgeIds }: Props) {
         <div className="quiz-result-actions">
           <button
             className="btn-primary"
-            onClick={() => onDone({ answered: list.length, correct, wrongIds })}
+            onClick={() => {
+              const details: QuizAnswerDetail[] = list.map(([qid, a]) => {
+                const q = BANK.find((x) => x.id === qid);
+                return {
+                  questionId: qid,
+                  correct: a.correct,
+                  ...(q?.misconceptionId ? { misconceptionId: q.misconceptionId } : {}),
+                };
+              });
+              onDone({ answered: list.length, correct, wrongIds, details });
+            }}
           >
             完成，去写反思 →
           </button>

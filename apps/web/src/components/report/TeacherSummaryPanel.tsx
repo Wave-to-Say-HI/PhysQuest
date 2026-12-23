@@ -212,6 +212,7 @@ export function TeacherSummaryPanel({ onToast }: Props) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 13, color: 'var(--label-1)', fontWeight: 500 }}>
               已汇总 {summary.studentCount} 人 · 人均完成 {summary.avgCompleted} 关 · 锁定参数 {summary.totalRuns} 次 · 已写反思 {summary.reflectionCount} 人
+              {summary.avgQuizAccuracy !== null ? ` · 题库作答 ${summary.quizStudentCount} 人（平均正确率 ${summary.avgQuizAccuracy}%）` : ''}
             </div>
             {involvedChallenges.length > 0 && (
               <select

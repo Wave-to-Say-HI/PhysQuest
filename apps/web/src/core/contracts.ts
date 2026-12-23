@@ -281,6 +281,12 @@ export interface Reflection {
   updatedAt: number;
 }
 
+export interface QuizHistoryEntry {
+  correct: boolean;
+  at: number;
+  misconceptionId?: string;
+}
+
 export interface LearnerState {
   stage: Stage;
   /** challengeId -> 是否已完成 */
@@ -289,8 +295,10 @@ export interface LearnerState {
   runs: LockedRun[];
   predictions: Record<string, PredictionRecord>;
   reflections: Record<string, Reflection>;
-  /** misconceptionId -> 命中次数 */
+  /** misconceptionId -> 命中次数（仅真实误区触发：先猜猜错 / 题库答错） */
   misconceptions: Record<string, number>;
+  /** questionId -> 最近一次作答结果（可选，完全兼容旧导出） */
+  quizHistory?: Record<string, QuizHistoryEntry>;
 }
 
 /* ============================================================

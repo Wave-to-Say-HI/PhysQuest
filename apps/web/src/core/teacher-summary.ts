@@ -47,6 +47,8 @@ export interface ClassroomSummary {
   totalRuns: number;
   avgCompleted: number;
   reflectionCount: number;
+  quizStudentCount: number;
+  avgQuizAccuracy: number | null;
   topMisconceptions: MisconceptionRank[];
   predictionStats: PredictionStat[];
   reflections: Array<{ studentName: string; challengeId: string; challengeTitle: string; text: string }>;
@@ -127,12 +129,19 @@ export function aggregateClassroom(
   let totalRuns = 0;
   let totalCompleted = 0;
   let reflectionCount = 0;
+  let quizStudentCount = 0;
+  let quizAccSum = 0;
 
   const misAgg = new Map<string, { studentCount: number; totalHits: number }>();
   const predAgg = new Map<string, Map<number, number>>();
   const reflections: ClassroomSummary['reflections'] = [];
 
   for (const s of students) {
+    const qEntries = Object.values(s.learner.quizHistory ?? {});
+    if (qEntries.length > 0) {
+      quizStudentCount += 1;
+      quizAccSum += qEntries.filter((e) => e.correct).length / qEntries.length;
+    }
     const runs = chFilter ? s.learner.runs.filter((r) => r.challengeId === chFilter) : s.learner.runs;
     totalRuns += runs.length;
     totalCompleted += chFilter
@@ -220,6 +229,8 @@ export function aggregateClassroom(
     totalRuns,
     avgCompleted: students.length > 0 ? Number((totalCompleted / students.length).toFixed(1)) : 0,
     reflectionCount,
+    quizStudentCount,
+    avgQuizAccuracy: quizStudentCount > 0 ? Number(((quizAccSum / quizStudentCount) * 100).toFixed(1)) : null,
     topMisconceptions,
     predictionStats,
     reflections,

@@ -4,6 +4,7 @@ import {
   type LearnerState,
   type LockedRun,
   type PredictionRecord,
+  type QuizHistoryEntry,
   type Reflection,
   type Stage,
 } from './contracts';
@@ -83,6 +84,41 @@ export function hitMisconception(s: LearnerState, id: string): LearnerState {
   };
   saveLearner(next);
   return next;
+}
+
+export function recordQuizAnswers(
+  s: LearnerState,
+  entries: Array<{ questionId: string; correct: boolean; misconceptionId?: string; at?: number }>,
+): LearnerState {
+  if (entries.length === 0) return s;
+  const now = Date.now();
+  const nextHistory: Record<string, QuizHistoryEntry> = { ...(s.quizHistory ?? {}) };
+  let nextMisc = s.misconceptions;
+  for (const e of entries) {
+    nextHistory[e.questionId] = {
+      correct: e.correct,
+      at: e.at ?? now,
+      ...(e.misconceptionId ? { misconceptionId: e.misconceptionId } : {}),
+    };
+    if (!e.correct && e.misconceptionId) {
+      nextMisc = { ...nextMisc, [e.misconceptionId]: (nextMisc[e.misconceptionId] ?? 0) + 1 };
+    }
+  }
+  const next: LearnerState = { ...s, quizHistory: nextHistory, misconceptions: nextMisc };
+  saveLearner(next);
+  return next;
+}
+
+export function summarizeQuizHistory(s: LearnerState): {
+  answered: number;
+  correct: number;
+  wrongIds: string[];
+} | null {
+  const entries = Object.entries(s.quizHistory ?? {});
+  if (entries.length === 0) return null;
+  const correct = entries.filter(([, e]) => e.correct).length;
+  const wrongIds = entries.filter(([, e]) => !e.correct).map(([id]) => id);
+  return { answered: entries.length, correct, wrongIds };
 }
 
 export function setStage(s: LearnerState, stage: Stage): LearnerState {
@@ -447,7 +483,32 @@ function parseLearnerExport(fileText: string): LearnerState {
     misconceptions[k] = v;
   });
 
-  return { stage: stage as Stage, completed, runs, predictions, reflections, misconceptions };
+  let quizHistory: Record<string, QuizHistoryEntry> | undefined;
+  if (isPlainObject(raw.quizHistory)) {
+    quizHistory = {};
+    Object.entries(raw.quizHistory as Record<string, unknown>).forEach(([k, v]) => {
+      if (UNSAFE_KEY.has(k) || !isPlainObject(v)) return;
+      const obj = v as Record<string, unknown>;
+      if (typeof obj.correct !== 'boolean') return;
+      quizHistory![k] = {
+        correct: obj.correct,
+        at: isNum(obj.at) ? obj.at : 0,
+        ...(typeof obj.misconceptionId === 'string' && obj.misconceptionId
+          ? { misconceptionId: obj.misconceptionId }
+          : {}),
+      };
+    });
+  }
+
+  return {
+    stage: stage as Stage,
+    completed,
+    runs,
+    predictions,
+    reflections,
+    misconceptions,
+    ...(quizHistory ? { quizHistory } : {}),
+  };
 }
 
 /* ---------- 合并策略 ---------- */
@@ -537,6 +598,14 @@ export function mergeLearner(current: LearnerState, incoming: LearnerState): Lea
     }
   });
 
+  const quizHistory: Record<string, QuizHistoryEntry> = { ...(current.quizHistory ?? {}) };
+  Object.entries(incoming.quizHistory ?? {}).forEach(([k, v]) => {
+    const mine = quizHistory[k];
+    if (!mine || v.at >= mine.at) {
+      quizHistory[k] = v;
+    }
+  });
+
   return {
     learner: {
       // 本地完全空白时（新电脑首次导入）没有「本地偏好」可言，用文件里的学段
@@ -546,6 +615,7 @@ export function mergeLearner(current: LearnerState, incoming: LearnerState): Lea
       predictions,
       reflections,
       misconceptions,
+      ...(Object.keys(quizHistory).length > 0 ? { quizHistory } : {}),
     },
     summary,
   };

@@ -2,9 +2,15 @@ import { useMemo, useState } from 'react';
 import { ALL_CARDS } from '../../data/content';
 import { BANK, bankForKnowledge, bankStats, type QuizLevel } from '../../data/question-bank';
 
+import type { QuizHistoryEntry, Stage } from '../../core/contracts';
+
 interface Props {
   /** 只显示这些知识点（从当前挑战带过来）；不传就是全平台 */
   focusKnowledgeIds?: string[];
+  /** 当前全局学段（用于默认筛选） */
+  defaultStage?: Stage;
+  /** 持久化题库历史（用于「只刷错题」） */
+  quizHistory?: Record<string, QuizHistoryEntry>;
   /** 用户选好知识点后开始做题 */
   onStart: (knowledgeIds: string[]) => void;
   onBack: () => void;
@@ -34,6 +40,8 @@ const STAGE_LABEL: Record<string, string> = {
  */
 export default function QuizPicker({
   focusKnowledgeIds,
+  defaultStage,
+  quizHistory,
   onStart,
   onBack,
   onDone,
@@ -42,7 +50,9 @@ export default function QuizPicker({
   const stats = useMemo(() => bankStats(), []);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(focusKnowledgeIds ?? []));
   const [q, setQ] = useState('');
-  const [stage, setStage] = useState('all');
+  const [stage, setStage] = useState<string>(() => defaultStage ?? 'all');
+  const [domain, setDomain] = useState('all');
+  const [wrongOnly, setWrongOnly] = useState(false);
 
   /** 每个知识点有几道题 */
   const countOf = useMemo(() => {
@@ -51,12 +61,38 @@ export default function QuizPicker({
     return map;
   }, []);
 
+  /** 曾答错的知识点 ID 集合 */
+  const wrongKnowledgeIds = useMemo(() => {
+    const set = new Set<string>();
+    Object.entries(quizHistory ?? {}).forEach(([qid, entry]) => {
+      if (entry.correct) return;
+      const found = BANK.find((b) => b.id === qid);
+      if (found) set.add(found.knowledgeId);
+    });
+    (previous?.wrongIds ?? []).forEach((wid) => {
+      const found = BANK.find((b) => b.id === wid);
+      if (found) set.add(found.knowledgeId);
+      else if (countOf.has(wid)) set.add(wid);
+    });
+    return set;
+  }, [quizHistory, previous, countOf]);
+
+  const domains = useMemo(() => {
+    const map = new Map<string, string>();
+    ALL_CARDS.forEach((c) => {
+      if (countOf.has(c.id)) map.set(c.domain, c.domainLabel);
+    });
+    return Array.from(map.entries());
+  }, [countOf]);
+
   /** 只列出「有题」的知识点 */
   const available = useMemo(() => {
     const kw = q.trim().toLowerCase();
     return ALL_CARDS.filter((c) => {
       if (!countOf.has(c.id)) return false;
       if (stage !== 'all' && c.stage !== stage) return false;
+      if (domain !== 'all' && c.domain !== domain) return false;
+      if (wrongOnly && !wrongKnowledgeIds.has(c.id)) return false;
       if (!kw) return true;
       return (
         c.id.toLowerCase().includes(kw) ||
@@ -64,7 +100,7 @@ export default function QuizPicker({
         c.oneLine.toLowerCase().includes(kw)
       );
     });
-  }, [q, stage, countOf]);
+  }, [q, stage, domain, wrongOnly, wrongKnowledgeIds, countOf]);
 
   const toggle = (id: string) => {
     setPicked((prev) => {
@@ -106,7 +142,8 @@ export default function QuizPicker({
               · 错题{' '}
               {previous.wrongIds
                 .map((id) => {
-                  const card = ALL_CARDS.find((c) => c.id === id);
+                  const found = BANK.find((b) => b.id === id);
+                  const card = ALL_CARDS.find((c) => c.id === (found?.knowledgeId ?? id));
                   return card?.title ?? id;
                 })
                 .join('、')}
@@ -165,6 +202,26 @@ export default function QuizPicker({
             </option>
           ))}
         </select>
+        <select className="card-filter" value={domain} onChange={(e) => setDomain(e.target.value)}>
+          <option value="all">全部领域</option>
+          {domains.map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <button
+          className={wrongOnly ? 'btn-primary btn-small' : 'btn-ghost btn-small'}
+          onClick={() => {
+            const next = !wrongOnly;
+            setWrongOnly(next);
+            if (next) setPicked(new Set(wrongKnowledgeIds));
+          }}
+          disabled={wrongKnowledgeIds.size === 0}
+          title={wrongKnowledgeIds.size === 0 ? '暂无错题记录' : '筛出并勾选所有答错过的知识点'}
+        >
+          只刷错题（{wrongKnowledgeIds.size}）
+        </button>
         <button className="btn-ghost btn-small" onClick={pickAllShown}>
           全选当前 {available.length} 个
         </button>
