@@ -4,6 +4,7 @@ import type {
   LearnerState,
   LensParams,
   LockedRun,
+  Stage,
 } from './core/contracts';
 import { DEFAULT_LENS_PARAMS } from './core/contracts';
 import {
@@ -13,6 +14,7 @@ import {
   recordQuizAnswers,
   setPrediction as persistPrediction,
   setReflection as persistReflection,
+  setStage as persistStage,
   summarizeQuizHistory,
   weakMisconceptions,
   resetEverything,
@@ -266,6 +268,7 @@ export default function App() {
 
     return {
       view,
+      stage: learner.stage,
       moduleTitle: lab?.title,
       challengeTitle: challenge?.title,
       challengeBrief: challenge?.brief,
@@ -275,7 +278,7 @@ export default function App() {
       recentRuns,
       wrongQuizTopics,
     };
-  }, [view, lab, challenge, weak, learner.runs, quizCompleted]);
+  }, [view, learner.stage, lab, challenge, weak, learner.runs, quizCompleted]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -560,6 +563,22 @@ export default function App() {
                 教师汇总
               </button>
 
+              <select
+                className="stage-select"
+                aria-label="切换全局学段"
+                title="切换当前学段，联动知识地图、挑战导览、卡片深度、题库筛选与 AI 助教"
+                value={learner.stage}
+                onChange={(e) => {
+                  const nextStage = e.target.value as Stage;
+                  setLearner((s) => persistStage(s, nextStage));
+                }}
+              >
+                <option value="primary">小学</option>
+                <option value="junior">初中</option>
+                <option value="senior">高中</option>
+                <option value="university">大学</option>
+              </select>
+
               <button
                 className="nav-icon"
                 onClick={() => setShowHelp(true)}
@@ -652,6 +671,7 @@ export default function App() {
             )}
             <Suspense fallback={<div className="empty">正在加载知识地图…</div>}>
               <KnowledgeMap
+                stage={learner.stage}
                 onOpenModule={openModule}
                 onOpenKnowledge={openKnowledge}
                 onBuild={handleBuildKnowledge}
@@ -663,6 +683,7 @@ export default function App() {
         {view === 'hub' && lab && (
           <Hub
             lab={lab}
+            stage={learner.stage}
             completed={learner.completed}
             weakMisconceptions={weak}
             onPick={beginChallenge}

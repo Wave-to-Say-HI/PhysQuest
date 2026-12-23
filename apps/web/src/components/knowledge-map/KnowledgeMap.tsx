@@ -12,6 +12,7 @@ import KnowledgeCard, { STAGE_LABEL, type CardData } from '../knowledge-cards/Kn
 import PLATFORM_MAP from '@knowledge/PLATFORM-MAP.json';
 
 interface Props {
+  stage?: Stage;
   onOpenModule: (labId: string) => void;
   onOpenKnowledge: (knowledgeId: string) => void;
   onBuild?: (knowledgeId: string, title: string, prompt: string) => void;
@@ -39,7 +40,7 @@ const STAGE_DESC: Record<Stage, string> = {
  * 顶部一个切换器。为什么合成一页：因为学生对"我去哪"只有一个心智模型，
  * 分成两个顶级导航会让他每次都要先想"这是地图还是卡片"。
  */
-export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }: Props) {
+export default function KnowledgeMap({ stage, onOpenModule, onOpenKnowledge, onBuild }: Props) {
   const [view, setView] = useState<View>('module');
   const [q, setQ] = useState('');
   const [domain, setDomain] = useState('all');
@@ -88,6 +89,13 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
       );
     });
   }, [q, domain, support, onlyReady]);
+
+  const orderedStages = useMemo(
+    () => (stage ? [stage, ...STAGE_ORDER.filter((s) => s !== stage)] : STAGE_ORDER),
+    [stage],
+  );
+  const expandAllStages =
+    Boolean(q.trim()) || domain !== 'all' || support !== 'all' || onlyReady || !stage;
 
   const detail = detailId ? (ALL_CARDS.find((k) => k.id === detailId) as CardData | undefined) : null;
   const detailPrompt = detailId ? promptById(detailId) : null;
@@ -250,29 +258,50 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
             </span>
           </div>
 
-          {STAGE_ORDER.map((st) => {
+          {orderedStages.map((st) => {
             const bucket = filtered.filter((c) => c.stage === st);
             if (bucket.length === 0) return null;
+            const isCurrent = Boolean(stage && st === stage);
+            const grid = (
+              <div className="know-grid">
+                {bucket.map((c) => (
+                  <KnowledgeCard
+                    key={c.id}
+                    card={c as CardData}
+                    userStage={stage}
+                    misconceptions={MISCONCEPTIONS}
+                    resolveKnowledge={resolveKnowledge}
+                    onBuild={onBuild}
+                    onJumpKnowledge={(id) => setDetailId(id)}
+                  />
+                ))}
+              </div>
+            );
+            if (expandAllStages || isCurrent) {
+              return (
+                <section
+                  className={`kp-stage-band ${isCurrent ? 'kp-stage-current' : ''}`}
+                  key={st}
+                >
+                  <div className="kp-stage-head">
+                    <h3>{STAGE_LABEL[st]}</h3>
+                    {isCurrent && <span className="badge on">当前学段</span>}
+                    <span className="kp-count">{bucket.length} 张</span>
+                    <span className="kp-desc">{STAGE_DESC[st]}</span>
+                  </div>
+                  {grid}
+                </section>
+              );
+            }
             return (
-              <section className="kp-stage-band" key={st}>
-                <div className="kp-stage-head">
+              <details className="kp-stage-band kp-stage-fold" key={st}>
+                <summary className="kp-stage-head">
                   <h3>{STAGE_LABEL[st]}</h3>
-                  <span className="kp-count">{bucket.length} 张</span>
+                  <span className="kp-count">{bucket.length} 张（点击展开）</span>
                   <span className="kp-desc">{STAGE_DESC[st]}</span>
-                </div>
-                <div className="know-grid">
-                  {bucket.map((c) => (
-                    <KnowledgeCard
-                      key={c.id}
-                      card={c as CardData}
-                      misconceptions={MISCONCEPTIONS}
-                      resolveKnowledge={resolveKnowledge}
-                      onBuild={onBuild}
-                      onJumpKnowledge={(id) => setDetailId(id)}
-                    />
-                  ))}
-                </div>
-              </section>
+                </summary>
+                {grid}
+              </details>
             );
           })}
 
@@ -286,6 +315,7 @@ export default function KnowledgeMap({ onOpenModule, onOpenKnowledge, onBuild }:
           <div className="modal kdetail" onClick={(e) => e.stopPropagation()}>
             <KnowledgeCard
               card={detail}
+              userStage={stage}
               misconceptions={MISCONCEPTIONS}
               resolveKnowledge={resolveKnowledge}
               onBuild={

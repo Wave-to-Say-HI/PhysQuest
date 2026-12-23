@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Challenge } from '../../core/contracts';
+import type { Challenge, Stage } from '../../core/contracts';
 import {
   ALL_CARDS,
   AUTO_CHALLENGES,
@@ -13,6 +13,8 @@ import type { LabMeta } from '../../labs/registry';
 interface Props {
   /** 当前选定的实验模块。null = 还没从知识地图选过 */
   lab: LabMeta;
+  /** 全局学段，用于优先排序与一键筛选知识点关 */
+  stage?: Stage;
   completed: Record<string, boolean>;
   weakMisconceptions: string[];
   onPick: (c: Challenge) => void;
@@ -21,14 +23,23 @@ interface Props {
   onBackToMap: () => void;
 }
 
+const STAGE_LABEL_HUB: Record<Stage, string> = {
+  primary: '小学',
+  junior: '初中',
+  senior: '高中',
+  university: '大学',
+};
+
 export default function Hub({
   lab,
+  stage,
   completed,
   weakMisconceptions,
   onPick,
   onPickAuto,
   onBackToMap,
 }: Props) {
+  const [showAllStages, setShowAllStages] = useState(false);
   /** 手写挑战：按模块过滤 */
   const challenges = useMemo(
     () => CHALLENGES.filter((c) => c.knowledgeIds.some((k) => belongsToLab(k, lab))),
@@ -36,6 +47,34 @@ export default function Hub({
   );
   /** 自动挑战：从提示词生成的 */
   const autoOnes = useMemo(() => autoChallengesFor(lab.id), [lab]);
+  const stageOfAuto = useMemo(() => {
+    const map = new Map<string, Stage>();
+    const cardStage = new Map<string, Stage>();
+    ALL_CARDS.forEach((k) => cardStage.set(k.id, k.stage as Stage));
+    autoOnes.forEach((c) => {
+      const hit = c.knowledgeIds.map((kid) => cardStage.get(kid)).find(Boolean);
+      if (hit) map.set(c.id, hit);
+    });
+    return map;
+  }, [autoOnes]);
+  const currentStageAutoCount = useMemo(
+    () => (stage ? autoOnes.filter((c) => stageOfAuto.get(c.id) === stage).length : 0),
+    [autoOnes, stage, stageOfAuto],
+  );
+  const canFilterByStage = Boolean(
+    stage && currentStageAutoCount > 0 && currentStageAutoCount < autoOnes.length,
+  );
+  const visibleAutoOnes = useMemo(() => {
+    const ordered = stage
+      ? [...autoOnes].sort((a, b) => {
+          const am = stageOfAuto.get(a.id) === stage ? 0 : 1;
+          const bm = stageOfAuto.get(b.id) === stage ? 0 : 1;
+          return am - bm;
+        })
+      : autoOnes;
+    if (!canFilterByStage || showAllStages) return ordered;
+    return ordered.filter((c) => stageOfAuto.get(c.id) === stage);
+  }, [autoOnes, canFilterByStage, showAllStages, stage, stageOfAuto]);
 
   const cards = useMemo(() => {
     const ids = new Set(lab.knowledgeIds ?? []);
@@ -129,28 +168,46 @@ export default function Hub({
 
       {autoOnes.length > 0 && (
         <>
-          <div className="section-head" style={{ marginTop: 34 }}>
-            <h3>按知识点动手</h3>
-            <span>
-              这些挑战是照着知识点的搭建方案自动排的——每一条都对应一个能真算的实验。
-            </span>
+          <div className="section-head" style={{ marginTop: 34, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <h3>按知识点动手</h3>
+              <span>
+                {canFilterByStage && !showAllStages && stage
+                  ? `已优先筛选「${STAGE_LABEL_HUB[stage]}」学段的 ${visibleAutoOnes.length} 关（共 ${autoOnes.length} 关）。`
+                  : '这些挑战是照着知识点的搭建方案自动排的——每一条都对应一个能真算的实验。'}
+              </span>
+            </div>
+            {canFilterByStage && stage && (
+              <button
+                className="btn-ghost btn-small"
+                onClick={() => setShowAllStages((v) => !v)}
+              >
+                {showAllStages
+                  ? `仅看${STAGE_LABEL_HUB[stage]}（${currentStageAutoCount}）`
+                  : `显示全部学段（${autoOnes.length}）`}
+              </button>
+            )}
           </div>
           <div className="challenge-grid">
-            {autoOnes.map((c, i) => (
-              <button
-                key={c.id}
-                className={`challenge-card ${completed[c.id] ? 'done' : ''}`}
-                onClick={() => onPickAuto?.(c)}
-              >
-                <span className="idx">知识点关 {String(i + 1).padStart(2, '0')}</span>
-                <h3>{c.title}</h3>
-                <span className="brief">{c.brief}</span>
-                <span className="meta">
-                  <span className="badge">可计算</span>
-                  <span className="badge">{c.build.models.length} 种器具</span>
-                </span>
-              </button>
-            ))}
+            {visibleAutoOnes.map((c, i) => {
+              const st = stageOfAuto.get(c.id);
+              return (
+                <button
+                  key={c.id}
+                  className={`challenge-card ${completed[c.id] ? 'done' : ''}`}
+                  onClick={() => onPickAuto?.(c)}
+                >
+                  <span className="idx">知识点关 {String(i + 1).padStart(2, '0')}</span>
+                  <h3>{c.title}</h3>
+                  <span className="brief">{c.brief}</span>
+                  <span className="meta">
+                    {st && <span className={`badge ${st === stage ? 'on' : ''}`}>{STAGE_LABEL_HUB[st]}</span>}
+                    <span className="badge">可计算</span>
+                    <span className="badge">{c.build.models.length} 种器具</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}

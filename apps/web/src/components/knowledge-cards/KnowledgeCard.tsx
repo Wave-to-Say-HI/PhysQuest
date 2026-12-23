@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { Stage } from '../../core/contracts';
 import { promptById } from '../../data/content';
 import FormulaLab from '../formula-lab/FormulaLab';
 import { hasLab } from '../formula-lab/labData';
@@ -69,6 +70,8 @@ const SUPPORT_LABEL: Record<string, { text: string; cls: string; why: string }> 
 
 interface Props {
   card: CardData;
+  /** 全局学段：用于自适应折叠公式（小学）或默认展开模型边界（大学） */
+  userStage?: Stage;
   /** 误区库，用于把 misconception id 翻成中文 */
   misconceptions: Array<{ id: string; belief: string; truth: string }>;
   /** 前置知识，用于把 id 翻成标题 */
@@ -85,6 +88,7 @@ interface Props {
 
 export default function KnowledgeCard({
   card,
+  userStage,
   misconceptions,
   resolveKnowledge,
   onBuild,
@@ -124,16 +128,31 @@ export default function KnowledgeCard({
           <h4>{card.title}</h4>
           <div className="oneline">{card.oneLine}</div>
 
-          {card.formula && (
-            <div className="formula-box" style={{ marginBottom: 0, fontSize: compact ? 13 : 14 }}>
-              {card.formula}
-            </div>
-          )}
+          {card.formula &&
+            (userStage === 'primary' ? (
+              <details className="fc-formula-fold">
+                <summary>想看公式？点这里展开（小学阶段默认收起）</summary>
+                <div className="formula-box" style={{ marginBottom: 0, fontSize: compact ? 13 : 14 }}>
+                  {card.formula}
+                </div>
+              </details>
+            ) : (
+              <div className="formula-box" style={{ marginBottom: 0, fontSize: compact ? 13 : 14 }}>
+                {card.formula}
+              </div>
+            ))}
 
-          <div className="body">
+          <div className={`body ${userStage === 'primary' ? 'fc-analogy-primary' : ''}`}>
             <b>打个比方：</b>
             {card.analogy}
           </div>
+
+          {userStage === 'university' && prompt?.limitations && (
+            <div className="fc-block warn">
+              <span className="fc-k">模型边界（大学视角默认展开）</span>
+              <p>{prompt.limitations}</p>
+            </div>
+          )}
 
           {card.why && (
             <div className="fc-why">
@@ -144,7 +163,7 @@ export default function KnowledgeCard({
 
           {/* ===== 深入讲解 ===== */}
           {card.detail && card.detail.length > 0 && (
-            <details className="fc-more" open={!compact}>
+            <details className="fc-more" open={!compact || userStage === 'university'}>
               <summary>讲透一点（{card.detail.length} 段）</summary>
               {card.detail.map((para, i) => (
                 <p key={i}>{para}</p>

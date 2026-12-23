@@ -30,6 +30,13 @@ const VIEW_LABEL: Record<TutorContext['view'], string> = {
   teacher: '教师端课堂汇总',
 };
 
+const STAGE_GUIDE: Record<NonNullable<TutorContext['stage']>, string> = {
+  primary: '小学（多用生活观察与形象比喻，避免出现代数公式与推导）',
+  junior: '初中（围绕定性规律与控制变量实验，公式仅作直觉关系解释）',
+  senior: '高中（兼顾定量关系、量纲与物理图像，引导自主推导）',
+  university: '大学（强调模型假设、近似条件、适用边界与量级估算）',
+};
+
 const RULES = `你是「探理实验室」的概念与错题苏格拉底助教，面向中小学至大学物理学习者。
 
 必须遵守：
@@ -43,6 +50,7 @@ export function contextBlock(ctx: TutorContext): string {
   const lines: string[] = [];
   lines.push('【当前学习上下文】');
   lines.push(`所在页面：${VIEW_LABEL[ctx.view]}`);
+  if (ctx.stage) lines.push(`学生学段与深度要求：${STAGE_GUIDE[ctx.stage]}`);
   if (ctx.moduleTitle) lines.push(`当前模块：${ctx.moduleTitle}`);
   if (ctx.challengeTitle) {
     lines.push(

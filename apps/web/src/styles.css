@@ -6258,3 +6258,57 @@ button:focus:not(:focus-visible) {
 .run-reason {
   color: var(--label-2);
 }
+
+/* ---------- 2.4 全局学段切换与分层展示 ---------- */
+.stage-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--label-1);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.stage-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.kp-stage-current > .kp-stage-head {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+}
+.kp-stage-fold > summary.kp-stage-head {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.kp-stage-fold > summary.kp-stage-head::-webkit-details-marker {
+  display: none;
+}
+.kp-stage-fold[open] > summary.kp-stage-head {
+  margin-bottom: 14px;
+}
+.fc-formula-fold {
+  border: 1px dashed var(--line);
+  border-radius: var(--r-ctrl);
+  padding: 8px 10px;
+  background: var(--surface-2);
+}
+.fc-formula-fold > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--label-2);
+}
+.fc-formula-fold[open] > summary {
+  margin-bottom: 8px;
+}
+.fc-analogy-primary {
+  background: var(--surface-2);
+  border-left: 3px solid var(--accent);
+  padding: 10px 12px;
+  border-radius: 6px;
+}
